@@ -1,0 +1,13 @@
+*
+!src/
+!src/**
+!README.md
+!LICENSE
+!.gitignore
+!img/
+!img/**
+src/**/bin/
+src/**/obj/
+src/**/.vs/
+src/**/*.user
+src/**/*.Tests/
