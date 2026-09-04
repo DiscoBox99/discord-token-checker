@@ -6,59 +6,45 @@
   </ResourceDictionary.MergedDictionaries>
 
   <ControlTemplate x:Key="ButtonTemplate" TargetType="Button">
-    <Border x:Name="Bd"
-            Background="{TemplateBinding Background}"
-            BorderBrush="{TemplateBinding BorderBrush}"
-            BorderThickness="{TemplateBinding BorderThickness}"
+    <Border Background="{TemplateBinding Background}"
             CornerRadius="4"
             Padding="{TemplateBinding Padding}"
             SnapsToDevicePixels="True">
-      <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
     </Border>
-    <ControlTemplate.Triggers>
-      <Trigger Property="IsKeyboardFocused" Value="True">
-        <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.HairlineStrong}"/>
-      </Trigger>
-      <Trigger Property="IsEnabled" Value="False">
-        <Setter Property="Opacity" Value="0.45"/>
-      </Trigger>
-    </ControlTemplate.Triggers>
   </ControlTemplate>
 
   <ControlTemplate x:Key="FlatButtonTemplate" TargetType="Button">
-    <Border x:Name="Bd" Background="{TemplateBinding Background}" SnapsToDevicePixels="True">
+    <Border Background="{TemplateBinding Background}"
+            SnapsToDevicePixels="True">
       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
     </Border>
-    <ControlTemplate.Triggers>
-      <Trigger Property="IsEnabled" Value="False">
-        <Setter Property="Opacity" Value="0.45"/>
-      </Trigger>
-    </ControlTemplate.Triggers>
   </ControlTemplate>
 
   <Style x:Key="ButtonBase" TargetType="Button">
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}"/>
-    <Setter Property="BorderThickness" Value="1"/>
-    <Setter Property="BorderBrush" Value="Transparent"/>
-    <Setter Property="Padding" Value="12,6"/>
-    <Setter Property="FontSize" Value="{StaticResource Size.Small}"/>
+    <Setter Property="BorderThickness" Value="0"/>
+    <Setter Property="Padding" Value="14,7"/>
+    <Setter Property="FontSize" Value="{StaticResource Size.Body}"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="SnapsToDevicePixels" Value="True"/>
     <Setter Property="Template" Value="{StaticResource ButtonTemplate}"/>
+    <Style.Triggers>
+      <Trigger Property="IsEnabled" Value="False">
+        <Setter Property="Opacity" Value="0.45"/>
+      </Trigger>
+    </Style.Triggers>
   </Style>
 
   <Style TargetType="Button" BasedOn="{StaticResource ButtonBase}">
-    <Setter Property="Background" Value="{StaticResource Brush.Hover}"/>
-    <Setter Property="BorderBrush" Value="{StaticResource Brush.Hairline}"/>
+    <Setter Property="Background" Value="{StaticResource Brush.Bg.Button}"/>
     <Style.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
-        <Setter Property="Background" Value="{StaticResource Brush.Selected}"/>
-        <Setter Property="BorderBrush" Value="{StaticResource Brush.HairlineStrong}"/>
+        <Setter Property="Background" Value="{StaticResource Brush.Bg.ButtonHover}"/>
       </Trigger>
       <Trigger Property="IsPressed" Value="True">
-        <Setter Property="Background" Value="{StaticResource Brush.HairlineStrong}"/>
+        <Setter Property="Background" Value="{StaticResource Brush.Bg.ButtonPressed}"/>
       </Trigger>
     </Style.Triggers>
   </Style>
@@ -76,35 +62,34 @@
   </Style>
 
   <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
-    <Setter Property="Background" Value="{StaticResource Brush.Chip.Danger}"/>
-    <Setter Property="BorderBrush" Value="#4DF23F43"/>
-    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}"/>
+    <Setter Property="Background" Value="{StaticResource Brush.Status.Danger}"/>
     <Style.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
-        <Setter Property="Background" Value="#4DF23F43"/>
-        <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}"/>
+        <Setter Property="Background" Value="#C73B3F"/>
+      </Trigger>
+      <Trigger Property="IsPressed" Value="True">
+        <Setter Property="Background" Value="#A93236"/>
       </Trigger>
     </Style.Triggers>
   </Style>
 
   <Style x:Key="GhostButton" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
     <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderBrush" Value="Transparent"/>
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}"/>
     <Style.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
-        <Setter Property="Background" Value="{StaticResource Brush.Hover}"/>
+        <Setter Property="Background" Value="{StaticResource Brush.Bg.Hover}"/>
         <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}"/>
       </Trigger>
       <Trigger Property="IsPressed" Value="True">
-        <Setter Property="Background" Value="{StaticResource Brush.Selected}"/>
+        <Setter Property="Background" Value="{StaticResource Brush.Bg.Selected}"/>
       </Trigger>
     </Style.Triggers>
   </Style>
 
   <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
-    <Setter Property="Width" Value="28"/>
-    <Setter Property="Height" Value="28"/>
+    <Setter Property="Width" Value="30"/>
+    <Setter Property="Height" Value="30"/>
     <Setter Property="Padding" Value="0"/>
     <Setter Property="FontFamily" Value="{StaticResource Font.Icon}"/>
     <Setter Property="FontSize" Value="{StaticResource Size.Small}"/>
@@ -112,7 +97,7 @@
 
   <Style x:Key="WindowButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
     <Setter Property="Width" Value="46"/>
-    <Setter Property="Height" Value="40"/>
+    <Setter Property="Height" Value="36"/>
     <Setter Property="Padding" Value="0"/>
     <Setter Property="FontFamily" Value="{StaticResource Font.Icon}"/>
     <Setter Property="FontSize" Value="10"/>

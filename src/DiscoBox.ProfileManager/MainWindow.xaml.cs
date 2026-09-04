@@ -8,18 +8,8 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        DataContext = new MainViewModel(App.StartupPage);
+        DataContext = new MainViewModel();
         StateChanged += OnStateChanged;
-
-        if (App.StartupPage == "card")
-        {
-            Dispatcher.BeginInvoke(new Action(() =>
-            {
-                var vm = (MainViewModel)DataContext;
-                var row = vm.Accounts.Sections.FirstOrDefault()?.Accounts.FirstOrDefault();
-                vm.Accounts.OpenCardCommand.Execute(row);
-            }), System.Windows.Threading.DispatcherPriority.Loaded);
-        }
     }
 
     private void OnStateChanged(object? sender, EventArgs e)

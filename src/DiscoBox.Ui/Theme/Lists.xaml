@@ -13,20 +13,6 @@
     <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
   </Style>
 
-  <Style x:Key="PlainListBox" TargetType="ListBox">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="BorderThickness" Value="0"/>
-    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}"/>
-    <Setter Property="FontSize" Value="{StaticResource Size.Body}"/>
-    <Setter Property="Template">
-      <Setter.Value>
-        <ControlTemplate TargetType="ListBox">
-          <ItemsPresenter/>
-        </ControlTemplate>
-      </Setter.Value>
-    </Setter>
-  </Style>
-
   <Style TargetType="ListBoxItem">
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}"/>
     <Setter Property="Padding" Value="10,7"/>
@@ -38,8 +24,6 @@
         <ControlTemplate TargetType="ListBoxItem">
           <Border x:Name="Bd"
                   Background="Transparent"
-                  BorderBrush="Transparent"
-                  BorderThickness="1"
                   CornerRadius="4"
                   Padding="{TemplateBinding Padding}"
                   SnapsToDevicePixels="True">
@@ -47,13 +31,10 @@
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.Hover}"/>
-            </Trigger>
-            <Trigger Property="IsKeyboardFocused" Value="True">
-              <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.HairlineStrong}"/>
+              <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.Bg.Hover}"/>
             </Trigger>
             <Trigger Property="IsSelected" Value="True">
-              <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.Selected}"/>
+              <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.Bg.Selected}"/>
               <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}"/>
             </Trigger>
           </ControlTemplate.Triggers>
@@ -67,13 +48,13 @@
     <Setter Property="BorderThickness" Value="0"/>
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}"/>
     <Setter Property="FontSize" Value="{StaticResource Size.Body}"/>
-    <Setter Property="RowBackground" Value="Transparent"/>
+    <Setter Property="RowBackground" Value="{StaticResource Brush.Bg.Surface}"/>
     <Setter Property="HeadersVisibility" Value="Column"/>
     <Setter Property="GridLinesVisibility" Value="None"/>
     <Setter Property="CanUserAddRows" Value="False"/>
     <Setter Property="CanUserDeleteRows" Value="False"/>
     <Setter Property="CanUserResizeColumns" Value="False"/>
-    <Setter Property="IsReadOnly" Value="True"/>
+    <Setter Property="AutoGenerateColumns" Value="False"/>
     <Setter Property="SelectionMode" Value="Extended"/>
     <Setter Property="SelectionUnit" Value="FullRow"/>
     <Setter Property="EnableRowVirtualization" Value="True"/>
@@ -83,12 +64,12 @@
   </Style>
 
   <Style TargetType="DataGridColumnHeader">
-    <Setter Property="Background" Value="Transparent"/>
-    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Muted}"/>
-    <Setter Property="FontSize" Value="{StaticResource Size.Tiny}"/>
+    <Setter Property="Background" Value="{StaticResource Brush.Bg.Surface}"/>
+    <Setter Property="Foreground" Value="{StaticResource Brush.Text.Secondary}"/>
+    <Setter Property="FontSize" Value="{StaticResource Size.Small}"/>
     <Setter Property="FontWeight" Value="SemiBold"/>
-    <Setter Property="Padding" Value="10,8"/>
-    <Setter Property="BorderBrush" Value="{StaticResource Brush.Hairline}"/>
+    <Setter Property="Padding" Value="10,9"/>
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Base}"/>
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="DataGridColumnHeader">
@@ -105,14 +86,14 @@
   </Style>
 
   <Style TargetType="DataGridRow">
-    <Setter Property="Background" Value="Transparent"/>
+    <Setter Property="Background" Value="{StaticResource Brush.Bg.Surface}"/>
     <Setter Property="BorderThickness" Value="0"/>
     <Style.Triggers>
       <Trigger Property="IsMouseOver" Value="True">
-        <Setter Property="Background" Value="{StaticResource Brush.Hover}"/>
+        <Setter Property="Background" Value="{StaticResource Brush.Bg.Hover}"/>
       </Trigger>
       <Trigger Property="IsSelected" Value="True">
-        <Setter Property="Background" Value="{StaticResource Brush.Selected}"/>
+        <Setter Property="Background" Value="{StaticResource Brush.Bg.Selected}"/>
         <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}"/>
       </Trigger>
     </Style.Triggers>

@@ -6,9 +6,9 @@
   </ResourceDictionary.MergedDictionaries>
 
   <Style TargetType="TextBox">
-    <Setter Property="Background" Value="{StaticResource Brush.Input}"/>
+    <Setter Property="Background" Value="{StaticResource Brush.Bg.Base}"/>
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}"/>
-    <Setter Property="BorderBrush" Value="{StaticResource Brush.Hairline}"/>
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Base}"/>
     <Setter Property="CaretBrush" Value="{StaticResource Brush.Text.Primary}"/>
     <Setter Property="SelectionBrush" Value="{StaticResource Brush.Accent}"/>
     <Setter Property="Padding" Value="8,6"/>
@@ -29,7 +29,7 @@
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.HairlineStrong}"/>
+              <Setter TargetName="Bd" Property="BorderBrush" Value="#4F5158"/>
             </Trigger>
             <Trigger Property="IsKeyboardFocusWithin" Value="True">
               <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
@@ -44,9 +44,9 @@
   </Style>
 
   <Style TargetType="PasswordBox">
-    <Setter Property="Background" Value="{StaticResource Brush.Input}"/>
+    <Setter Property="Background" Value="{StaticResource Brush.Bg.Base}"/>
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}"/>
-    <Setter Property="BorderBrush" Value="{StaticResource Brush.Hairline}"/>
+    <Setter Property="BorderBrush" Value="{StaticResource Brush.Border.Base}"/>
     <Setter Property="CaretBrush" Value="{StaticResource Brush.Text.Primary}"/>
     <Setter Property="SelectionBrush" Value="{StaticResource Brush.Accent}"/>
     <Setter Property="Padding" Value="8,6"/>
@@ -67,7 +67,7 @@
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.HairlineStrong}"/>
+              <Setter TargetName="Bd" Property="BorderBrush" Value="#4F5158"/>
             </Trigger>
             <Trigger Property="IsKeyboardFocusWithin" Value="True">
               <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
@@ -79,7 +79,7 @@
   </Style>
 
   <Style TargetType="ComboBox">
-    <Setter Property="Background" Value="{StaticResource Brush.Input}"/>
+    <Setter Property="Background" Value="{StaticResource Brush.Bg.Base}"/>
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}"/>
     <Setter Property="Padding" Value="8,6"/>
     <Setter Property="FontSize" Value="{StaticResource Size.Body}"/>
@@ -97,7 +97,7 @@
                 <ControlTemplate TargetType="ToggleButton">
                   <Border x:Name="Bd"
                           Background="{TemplateBinding Background}"
-                          BorderBrush="{StaticResource Brush.Hairline}"
+                          BorderBrush="{StaticResource Brush.Border.Base}"
                           BorderThickness="1"
                           CornerRadius="4"
                           SnapsToDevicePixels="True">
@@ -110,7 +110,7 @@
                   </Border>
                   <ControlTemplate.Triggers>
                     <Trigger Property="IsMouseOver" Value="True">
-                      <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Brush.HairlineStrong}"/>
+                      <Setter TargetName="Bd" Property="BorderBrush" Value="#4F5158"/>
                     </Trigger>
                   </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -128,10 +128,10 @@
                    AllowsTransparency="True"
                    Placement="Bottom"
                    PopupAnimation="Slide">
-              <Border Background="{StaticResource Brush.Popup}"
-                      BorderBrush="{StaticResource Brush.Hairline}"
+              <Border Background="{StaticResource Brush.Bg.Surface}"
+                      BorderBrush="{StaticResource Brush.Border.Base}"
                       BorderThickness="1"
-                      CornerRadius="6"
+                      CornerRadius="4"
                       Margin="0,4,0,0"
                       MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ComboBox}}"
                       MaxHeight="{TemplateBinding MaxDropDownHeight}"
@@ -157,17 +157,17 @@
         <ControlTemplate TargetType="ComboBoxItem">
           <Border x:Name="Bd"
                   Background="Transparent"
-                  CornerRadius="4"
+                  CornerRadius="3"
                   Margin="4,1"
                   Padding="{TemplateBinding Padding}">
             <ContentPresenter/>
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property="IsHighlighted" Value="True">
-              <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.Hover}"/>
+              <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.Bg.Hover}"/>
             </Trigger>
             <Trigger Property="IsSelected" Value="True">
-              <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.Selected}"/>
+              <Setter TargetName="Bd" Property="Background" Value="{StaticResource Brush.Bg.Selected}"/>
             </Trigger>
           </ControlTemplate.Triggers>
         </ControlTemplate>
@@ -184,14 +184,14 @@
         <ControlTemplate TargetType="CheckBox">
           <StackPanel Orientation="Horizontal" Background="Transparent">
             <Border x:Name="Box"
-                    Width="16" Height="16"
+                    Width="17" Height="17"
                     CornerRadius="4"
-                    Background="{StaticResource Brush.Input}"
-                    BorderBrush="{StaticResource Brush.Hairline}"
-                    BorderThickness="1"
+                    Background="{StaticResource Brush.Bg.Base}"
+                    BorderBrush="{StaticResource Brush.Border.Base}"
+                    BorderThickness="1.5"
                     VerticalAlignment="Center">
               <Path x:Name="Check"
-                    Data="M3.5,8 L6.5,11 L12.5,4.5"
+                    Data="M3.5,8.5 L6.5,11.5 L13,4.5"
                     Stroke="White"
                     StrokeThickness="2"
                     StrokeStartLineCap="Round"
@@ -202,7 +202,7 @@
           </StackPanel>
           <ControlTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-              <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Brush.HairlineStrong}"/>
+              <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Brush.Accent}"/>
             </Trigger>
             <Trigger Property="IsChecked" Value="True">
               <Setter TargetName="Box" Property="Background" Value="{StaticResource Brush.Accent}"/>
