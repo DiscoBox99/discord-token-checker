@@ -50,6 +50,7 @@
                   Background="{StaticResource Brush.Chip.Neutral}"
                   CornerRadius="9"
                   Padding="8,2"
+                  HorizontalAlignment="Left"
                   SnapsToDevicePixels="True">
             <TextBlock x:Name="Txt"
                        Text="{TemplateBinding DisplayText}"

@@ -54,6 +54,7 @@
     <Setter Property="CanUserAddRows" Value="False"/>
     <Setter Property="CanUserDeleteRows" Value="False"/>
     <Setter Property="CanUserResizeColumns" Value="False"/>
+    <Setter Property="IsReadOnly" Value="True"/>
     <Setter Property="AutoGenerateColumns" Value="False"/>
     <Setter Property="SelectionMode" Value="Extended"/>
     <Setter Property="SelectionUnit" Value="FullRow"/>
