@@ -13,15 +13,9 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private object currentPage;
 
-    public MainViewModel(string? startPage = null)
+    public MainViewModel()
     {
-        currentPage = startPage switch
-        {
-            "proxies" => Proxies,
-            "tasks" => Tasks,
-            "settings" => Settings,
-            _ => Accounts,
-        };
+        currentPage = Accounts;
     }
 
     [RelayCommand]

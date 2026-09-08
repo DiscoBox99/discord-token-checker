@@ -2,6 +2,10 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace DiscoBox.ProfileManager.ViewModels;
 
+public partial class ProxiesPageViewModel : ObservableObject
+{
+}
+
 public partial class TasksPageViewModel : ObservableObject
 {
 }

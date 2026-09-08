@@ -50,6 +50,9 @@ public partial class ImportViewModel : ObservableObject
     private string proxyPolicy = "Random from pool";
 
     [ObservableProperty]
+    private string country = "US";
+
+    [ObservableProperty]
     private bool hasReport;
 
     [ObservableProperty]
@@ -66,8 +69,12 @@ public partial class ImportViewModel : ObservableObject
 
     public IReadOnlyList<string> ProxyPolicies { get; } = new[]
     {
-        "Random from pool (default)", "As in file (manual)",
+        "Random from pool", "Pinned by country", "As in file", "None",
     };
+
+    public IReadOnlyList<string> Countries { get; } = new[] { "US", "GB", "DE", "FR", "NL" };
+
+    public bool IsCountryEnabled => ProxyPolicy == "Pinned by country";
 
     public bool CanImport => HasReport && Report.Any(l => l.Action is "new" or "update");
 
@@ -79,6 +86,8 @@ public partial class ImportViewModel : ObservableObject
         existingTokens = new HashSet<string>(knownTokens);
         Tags = $"import:{DateTime.Now:yyyy-MM-dd}";
     }
+
+    partial void OnProxyPolicyChanged(string value) => OnPropertyChanged(nameof(IsCountryEnabled));
 
     partial void OnHasReportChanged(bool value) => OnPropertyChanged(nameof(CanImport));
 

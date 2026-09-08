@@ -128,7 +128,7 @@
                    AllowsTransparency="True"
                    Placement="Bottom"
                    PopupAnimation="Slide">
-              <Border Background="{StaticResource Brush.Popup}"
+              <Border Background="{StaticResource Brush.PanelStrong}"
                       BorderBrush="{StaticResource Brush.Hairline}"
                       BorderThickness="1"
                       CornerRadius="6"

@@ -10,7 +10,6 @@
                             GlassFrameThickness="1" CornerRadius="0"
                             UseAeroCaptionButtons="False"/>
     </shell:WindowChrome.WindowChrome>
-    <Border BorderBrush="{StaticResource Brush.HairlineStrong}" BorderThickness="1">
     <Grid Margin="20,14,20,20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -75,5 +74,4 @@
             <Button Style="{StaticResource PrimaryButton}" Content="Save" Margin="8,0,0,0" Click="Save_Click"/>
         </StackPanel>
     </Grid>
-    </Border>
 </Window>
