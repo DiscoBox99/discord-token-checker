@@ -81,12 +81,16 @@ public partial class AddEditAccountViewModel : ObservableObject
         row.TokenMasked = AccountsPageViewModel.MaskToken(Token.Trim());
         row.Group = Group;
         row.Tags = Tags;
-        row.ProxyLabel = ProxyMode switch
+        if (ProxyMode == "Manual" && ProxyUrl.Trim().Length > 0)
         {
-            "Manual" => ProxyUrl.Trim(),
-            "Pinned" => "US • pool-us:10000",
-            _ => "no proxy",
-        };
+            row.ProxyMode = "manual";
+            row.ProxyLabel = ProxyUrl.Trim();
+        }
+        else
+        {
+            row.ProxyMode = "random";
+            row.ProxyLabel = "random from pool";
+        }
 
         if (existing is null)
         {

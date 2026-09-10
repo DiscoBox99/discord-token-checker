@@ -6,9 +6,16 @@ namespace DiscoBox.ProfileManager;
 
 public partial class App : Application
 {
+    public static string? StartupPage { get; private set; }
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args.Length > 0)
+        {
+            StartupPage = e.Args[0];
+        }
+
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
     }
