@@ -1,0 +1,84 @@
+using DiscoBox.Core.Discord;
+using DiscoBox.Core.Models;
+using DiscoBox.Core.Net;
+using DiscoBox.Core.Proxy;
+
+namespace DiscoBox.Core.Jobs;
+
+public class CheckStatusAction : IJobAction
+{
+    public string Name => "check_status";
+
+    public bool NeedsProxy => true;
+
+    public async Task<RunOutcome> RunAsync(JobContext context, CancellationToken token)
+    {
+        var client = new DiscordClient(context.Logger);
+        var result = await client.CheckAccountAsync(context.Account.Token, context.Proxy?.Endpoint,
+            token2: token);
+
+        context.Account.Status = result.Status;
+        context.Account.LastChecked = DateTime.UtcNow;
+        if (result.Profile is not null)
+        {
+            context.Account.Username = result.Profile.Username;
+            context.Account.UserId = result.Profile.Id;
+            context.Account.Email = result.Profile.Email;
+        }
+
+        var note = result.Status.ToString().ToLowerInvariant();
+        Record(context.Account, result.Status is not AccountStatus.Error);
+        context.Emit("info", $"discord answered {(int?)result.StatusCode ?? 0}");
+
+        return result.Status switch
+        {
+            AccountStatus.Error => new RunOutcome(false, $"transport: {result.Error}", ProxyDead: true),
+            AccountStatus.RateLimited => new RunOutcome(false, "rate limited, retry later"),
+            _ => new RunOutcome(true, note),
+        };
+    }
+
+    internal static void Record(Account account, bool ok)
+    {
+        account.LastTaskName = "check_status";
+        account.LastTaskResult = ok ? RunStatus.Success : RunStatus.Failed;
+        account.LastTaskTime = DateTime.UtcNow;
+    }
+}
+
+public class VerifyProxyAction : IJobAction
+{
+    private readonly ProxyPool pool;
+
+    public VerifyProxyAction(ProxyPool pool)
+    {
+        this.pool = pool;
+    }
+
+    public string Name => "verify_proxy";
+
+    public bool NeedsProxy => true;
+
+    public async Task<RunOutcome> RunAsync(JobContext context, CancellationToken token)
+    {
+        var check = await EchoChecker.CheckAsync(context.Proxy!.Endpoint);
+
+        if (check.Ok)
+        {
+            if (context.Proxy.PoolLineId is not null)
+            {
+                pool.RecordCheck(context.Proxy.PoolLineId, check.ExitIp);
+            }
+
+            CheckStatusAction.Record(context.Account, true);
+            context.Account.LastTaskName = "verify_proxy";
+            return new RunOutcome(true, $"exit {check.ExitIp} via {check.Service}");
+        }
+
+        CheckStatusAction.Record(context.Account, false);
+        context.Account.LastTaskName = "verify_proxy";
+        return check.Transient
+            ? new RunOutcome(false, check.Error ?? "transient provider failure")
+            : new RunOutcome(false, check.Error ?? "proxy unreachable", ProxyDead: true);
+    }
+}
