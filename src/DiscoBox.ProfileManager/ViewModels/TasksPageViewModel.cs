@@ -1,6 +1,9 @@
 using System.Collections.ObjectModel;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DiscoBox.Core.Models;
+using DiscoBox.ProfileManager.Services;
 
 namespace DiscoBox.ProfileManager.ViewModels;
 
@@ -30,6 +33,10 @@ public partial class TraceItemViewModel : ObservableObject
 
 public partial class JobViewModel : ObservableObject
 {
+    public Job Model { get; }
+
+    public CancellationTokenSource Cancellation { get; } = new();
+
     [ObservableProperty]
     private string name = "";
 
@@ -49,33 +56,68 @@ public partial class JobViewModel : ObservableObject
 
     public ObservableCollection<TraceItemViewModel> Trace { get; } = new();
 
-    public CancellationTokenSource? Cancellation { get; set; }
+    public JobViewModel(Job model)
+    {
+        Model = model;
+        SyncHeader();
+    }
+
+    public void SyncHeader()
+    {
+        Name = Model.Name;
+        Status = Model.Status.ToString().ToLowerInvariant();
+        StatusText = Model.Status.ToString();
+        CreatedAt = Model.CreatedAt.ToLocalTime().ToString("HH:mm:ss");
+        Recount();
+    }
 
     public void Recount()
     {
-        var success = Runs.Count(r => r.Status == "success");
-        var failed = Runs.Count(r => r.Status == "failed");
-        var skipped = Runs.Count(r => r.Status == "skipped");
-        var pending = Runs.Count(r => r.Status is "pending" or "running");
-        CountersText = $"{success} ok / {failed} failed / {skipped} skipped / {pending} left";
+        var success = Model.Runs.Count(r => r.Status == RunStatus.Success);
+        var failed = Model.Runs.Count(r => r.Status == RunStatus.Failed);
+        var skipped = Model.Runs.Count(r => r.Status == RunStatus.Skipped);
+        var left = Model.Runs.Count(r => r.Status is RunStatus.Pending or RunStatus.Running);
+        CountersText = $"{success} ok / {failed} failed / {skipped} skipped / {left} left";
+    }
+
+    public void SyncRuns(IReadOnlyDictionary<string, string> accountNames)
+    {
+        Runs.Clear();
+        foreach (var run in Model.Runs)
+        {
+            Runs.Add(new JobRunViewModel
+            {
+                Account = accountNames.GetValueOrDefault(run.AccountId, run.AccountId[..8]),
+                Status = run.Status.ToString().ToLowerInvariant(),
+                StatusText = run.Status.ToString(),
+                Note = run.Note,
+            });
+        }
+    }
+
+    public void SyncTrace(IEnumerable<JobEvent> events)
+    {
+        Trace.Clear();
+        foreach (var evt in events.Reverse())
+        {
+            Trace.Add(new TraceItemViewModel
+            {
+                Time = evt.Time.ToLocalTime().ToString("HH:mm:ss"),
+                Message = evt.Message,
+            });
+        }
     }
 }
 
 public partial class TasksPageViewModel : ObservableObject
 {
-    private static readonly string[] SampleAccounts =
-    {
-        "nightowl_88", "k.marlow", "pixiedust", "ravenclaw22",
-        "moonpie_x", "silentbob", "quartz77", "velvet_fox",
-    };
+    private readonly DispatcherTimer refreshTimer;
 
     public ObservableCollection<JobViewModel> Jobs { get; } = new();
 
-    public IReadOnlyList<string> Selections { get; } =
-        new[] { "All accounts", "Group: default", "Group: farm", "Group: premium", "Tag: batch-1" };
+    public IReadOnlyList<string> Selections { get; } = BuildSelections();
 
-    public IReadOnlyList<string> Actions { get; } =
-        new[] { "check_status", "verify_proxy", "assign_proxy", "release_proxy" };
+    public IReadOnlyList<string> Actions { get; } = new[] { "check_status", "verify_proxy" };
 
     [ObservableProperty]
     private string selection = "All accounts";
@@ -92,46 +134,66 @@ public partial class TasksPageViewModel : ObservableObject
     [ObservableProperty]
     private string footerMessage = "Ready";
 
-    public bool HasSelectedJob => SelectedJob is not null;
-
     public string SummaryText =>
-        $"{Jobs.Count} jobs • {Jobs.Count(j => j.Status == "running")} running";
+        $"{Jobs.Count} jobs • {Jobs.Count(j => j.Model.Status == JobStatus.Running)} running";
 
-    partial void OnSelectedJobChanged(JobViewModel? value) =>
-        OnPropertyChanged(nameof(HasSelectedJob));
+    public TasksPageViewModel()
+    {
+        foreach (var job in AppServices.Engine.Jobs)
+        {
+            Jobs.Add(new JobViewModel(job));
+        }
+
+        Concurrency = AppServices.Settings.Concurrency.ToString();
+        refreshTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(800) };
+        refreshTimer.Tick += (_, _) => RefreshSelected();
+        refreshTimer.Start();
+    }
+
+    private static List<string> BuildSelections()
+    {
+        var list = new List<string> { "All accounts" };
+        list.AddRange(AppServices.Groups.Groups.Select(g => $"Group: {g}"));
+        list.AddRange(AppServices.Groups.Tags.Select(t => $"Tag: {t}"));
+        return list;
+    }
+
+    partial void OnSelectedJobChanged(JobViewModel? value) => RefreshSelected();
+
+    public void RefreshSelected()
+    {
+        if (SelectedJob is null)
+        {
+            return;
+        }
+
+        var names = AppServices.Accounts.ToDictionary(a => a.Id, a => a.Username);
+        SelectedJob.SyncHeader();
+        SelectedJob.SyncRuns(names);
+        SelectedJob.SyncTrace(AppServices.JobStore.LoadEvents(SelectedJob.Model.Id));
+        OnPropertyChanged(nameof(SummaryText));
+    }
 
     [RelayCommand]
     private async Task CreateJobAsync()
     {
-        var job = new JobViewModel
+        var models = ResolveSelection();
+        if (models.Count == 0)
         {
-            Name = $"{Action} • {Selection}",
-            Status = "running",
-            StatusText = "Running",
-            CreatedAt = DateTime.Now.ToString("HH:mm:ss"),
-            Cancellation = new CancellationTokenSource(),
-        };
-
-        var pool = Selection switch
-        {
-            "Group: farm" => SampleAccounts.Where(a => a is "quartz77" or "velvet_fox").ToArray(),
-            "Group: premium" => SampleAccounts.Where(a => a == "silentbob").ToArray(),
-            "Tag: batch-1" => SampleAccounts.Where(a => a is "pixiedust" or "silentbob" or "quartz77" or "velvet_fox").ToArray(),
-            "Group: default" => SampleAccounts.Where(a => !("quartz77,velvet_fox,silentbob").Contains(a)).ToArray(),
-            _ => SampleAccounts,
-        };
-
-        foreach (var account in pool)
-        {
-            job.Runs.Add(new JobRunViewModel { Account = account });
+            FooterMessage = "Selection is empty: nothing to run";
+            return;
         }
 
-        job.Recount();
-        Jobs.Insert(0, job);
-        SelectedJob = job;
+        var job = AppServices.Engine.CreateJob($"{Action} • {models.Count} acc", Action, Selection, models);
+        var vm = new JobViewModel(job);
+        Jobs.Insert(0, vm);
+        SelectedJob = vm;
         OnPropertyChanged(nameof(SummaryText));
-        FooterMessage = $"Job created: {job.Name} ({job.Runs.Count} runs)";
-        await RunJobAsync(job);
+        FooterMessage = $"Job created: {job.Name} ({models.Count} runs)";
+
+        await Task.Run(() => AppServices.Engine.RunAsync(job, models, ParseConcurrency(), vm.Cancellation.Token));
+        RefreshSelected();
+        FooterMessage = $"Job {job.Status}: {vm.CountersText}";
     }
 
     [RelayCommand]
@@ -143,109 +205,54 @@ public partial class TasksPageViewModel : ObservableObject
             return;
         }
 
-        var job = SelectedJob;
-        var retry = job.Runs.Where(r => r.Status is "failed" or "skipped").ToList();
-        if (retry.Count == 0)
+        var vm = SelectedJob;
+        var retry = vm.Model.Runs.Count(r => r.Status is RunStatus.Failed or RunStatus.Skipped);
+        if (retry == 0)
         {
             FooterMessage = "Nothing to retry in this job";
             return;
         }
 
-        foreach (var run in retry)
-        {
-            run.Status = "pending";
-            run.StatusText = "Pending";
-            run.Note = "";
-        }
-
-        job.Status = "running";
-        job.StatusText = "Running";
-        job.Cancellation = new CancellationTokenSource();
-        job.Recount();
-        FooterMessage = $"Retrying {retry.Count} runs";
-        await RunJobAsync(job);
+        var models = AppServices.Accounts
+            .Where(a => vm.Model.Runs.Any(r => r.AccountId == a.Id))
+            .ToList();
+        FooterMessage = $"Retrying {retry} runs";
+        await Task.Run(() =>
+            AppServices.Engine.RetryFailedAsync(vm.Model, models, ParseConcurrency(), vm.Cancellation.Token));
+        RefreshSelected();
+        FooterMessage = $"Job {vm.Model.Status}: {vm.CountersText}";
     }
 
     [RelayCommand]
     private void CancelJob()
     {
-        if (SelectedJob is null || SelectedJob.Status != "running")
+        if (SelectedJob is null || SelectedJob.Model.Status != JobStatus.Running)
         {
             FooterMessage = "Select a running job to cancel";
             return;
         }
 
-        SelectedJob.Cancellation?.Cancel();
-        FooterMessage = "Cancellation requested (between runs)";
+        SelectedJob.Cancellation.Cancel();
+        FooterMessage = "Cancellation requested (applies between runs)";
     }
 
-    private async Task RunJobAsync(JobViewModel job)
+    private int ParseConcurrency() =>
+        int.TryParse(Concurrency, out var value) && value > 0 ? value : 3;
+
+    private List<Account> ResolveSelection()
     {
-        var token = job.Cancellation?.Token ?? CancellationToken.None;
-        job.Trace.Add(Now($"job started: {job.Name}"));
-
-        var limit = int.TryParse(Concurrency, out var parsed) && parsed > 0 ? parsed : 3;
-        var queue = new Queue<JobRunViewModel>(job.Runs.Where(r => r.Status == "pending"));
-        var workers = Enumerable.Range(0, Math.Min(limit, queue.Count))
-            .Select(_ => WorkerAsync(queue, job, token))
-            .ToList();
-        await Task.WhenAll(workers);
-
-        if (token.IsCancellationRequested)
+        if (Selection.StartsWith("Group: ", StringComparison.Ordinal))
         {
-            foreach (var run in job.Runs.Where(r => r.Status is "pending" or "running"))
-            {
-                run.Status = "skipped";
-                run.StatusText = "Skipped";
-                run.Note = "cancelled";
-            }
-
-            job.Status = "cancelled";
-            job.StatusText = "Cancelled";
-            job.Trace.Add(Now("job cancelled between runs"));
-        }
-        else
-        {
-            job.Status = "done";
-            job.StatusText = "Done";
-            job.Trace.Add(Now("job finished"));
+            var group = Selection["Group: ".Length..];
+            return AppServices.Accounts.Where(a => a.Group == group).ToList();
         }
 
-        job.Recount();
-        OnPropertyChanged(nameof(SummaryText));
-        FooterMessage = $"Job {job.Status}: {job.CountersText}";
+        if (Selection.StartsWith("Tag: ", StringComparison.Ordinal))
+        {
+            var tag = Selection["Tag: ".Length..];
+            return AppServices.Accounts.Where(a => a.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase)).ToList();
+        }
+
+        return AppServices.Accounts.ToList();
     }
-
-    private async Task WorkerAsync(Queue<JobRunViewModel> queue, JobViewModel job, CancellationToken token)
-    {
-        var random = new Random();
-        while (queue.Count > 0 && !token.IsCancellationRequested)
-        {
-            var run = queue.Dequeue();
-            run.Status = "running";
-            run.StatusText = "Running";
-            job.Trace.Add(Now($"{job.Name.Split(' ')[0]} → {run.Account}: started"));
-
-            await Task.Delay(400 + random.Next(0, 500));
-            if (token.IsCancellationRequested)
-            {
-                run.Status = "pending";
-                run.StatusText = "Pending";
-                continue;
-            }
-
-            var ok = random.Next(0, 100) < 80;
-            run.Status = ok ? "success" : "failed";
-            run.StatusText = ok ? "Success" : "Failed";
-            run.Note = ok ? "" : "transport error: proxy timeout";
-            job.Trace.Add(Now($"{run.Account}: {(ok ? "success" : "failed (proxy timeout)")}"));
-            job.Recount();
-        }
-    }
-
-    private static TraceItemViewModel Now(string message) => new()
-    {
-        Time = DateTime.Now.ToString("HH:mm:ss"),
-        Message = message,
-    };
 }

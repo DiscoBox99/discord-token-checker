@@ -3,13 +3,19 @@ using System.IO;
 using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DiscoBox.Core.Models;
+using DiscoBox.Core.Parsing;
+using DiscoBox.ProfileManager.Services;
 using DiscoBox.ProfileManager.Views.Dialogs;
 using Microsoft.Win32;
+using RunStatus = DiscoBox.Core.Models.RunStatus;
 
 namespace DiscoBox.ProfileManager.ViewModels;
 
 public partial class AccountRowViewModel : ObservableObject
 {
+    public Account Model { get; }
+
     [ObservableProperty]
     private string username = "";
 
@@ -21,22 +27,6 @@ public partial class AccountRowViewModel : ObservableObject
 
     [ObservableProperty]
     private string proxyLabel = "";
-
-    [ObservableProperty]
-    private string proxyMode = "random";
-
-    [ObservableProperty]
-    private string lastTaskName = "";
-
-    [ObservableProperty]
-    private string lastTaskResult = "";
-
-    [ObservableProperty]
-    private string lastTaskTime = "";
-
-    public bool HasLastTask => LastTaskName.Length > 0;
-
-    partial void OnLastTaskNameChanged(string value) => OnPropertyChanged(nameof(HasLastTask));
 
     [ObservableProperty]
     private string status = "unchecked";
@@ -56,13 +46,120 @@ public partial class AccountRowViewModel : ObservableObject
     [ObservableProperty]
     private string notes = "";
 
+    [ObservableProperty]
+    private string lastTaskName = "";
+
+    [ObservableProperty]
+    private string lastTaskResult = "";
+
+    [ObservableProperty]
+    private string lastTaskTime = "";
+
+    public bool HasLastTask => LastTaskName.Length > 0;
+
     public string Initials => string.IsNullOrEmpty(Username)
         ? "?"
         : Username[..1].ToUpperInvariant();
 
     public ObservableCollection<HistoryItemViewModel> History { get; } = new();
 
+    public AccountRowViewModel(Account model)
+    {
+        Model = model;
+        Sync();
+    }
+
+    partial void OnLastTaskNameChanged(string value) => OnPropertyChanged(nameof(HasLastTask));
+
     partial void OnUsernameChanged(string value) => OnPropertyChanged(nameof(Initials));
+
+    public void Sync()
+    {
+        Username = Model.Username;
+        UserId = Model.UserId;
+        TokenMasked = AccountsPageViewModel.MaskToken(Model.Token);
+        ProxyLabel = Model.ProxyMode == ProxyMode.Manual && !string.IsNullOrWhiteSpace(Model.ProxyUrl)
+            ? Model.ProxyUrl!
+            : "random from pool";
+        Status = Model.Status.ToString().ToLowerInvariant();
+        StatusText = Model.Status.ToString();
+        LastChecked = TimeAgo.Text(Model.LastChecked);
+        Group = Model.Group;
+        Tags = string.Join(", ", Model.Tags);
+        Notes = Model.Notes;
+        LastTaskName = Model.LastTaskName;
+        LastTaskResult = Model.LastTaskResult?.ToString().ToLowerInvariant() ?? "";
+        LastTaskTime = TimeAgo.Text(Model.LastTaskTime);
+    }
+
+    public void LoadHistory()
+    {
+        History.Clear();
+        var runs = AppServices.Engine.Jobs
+            .SelectMany(job => job.Runs
+                .Where(run => run.AccountId == Model.Id)
+                .Select(run => (Job: job, Run: run)))
+            .Where(entry => entry.Run.FinishedAt is not null)
+            .OrderByDescending(entry => entry.Run.FinishedAt)
+            .Take(20)
+            .ToList();
+
+        foreach (var entry in runs)
+        {
+            History.Add(new HistoryItemViewModel
+            {
+                Name = entry.Job.Action,
+                Result = entry.Run.Status.ToString().ToLowerInvariant(),
+                ResultText = entry.Run.Status.ToString(),
+                Time = TimeAgo.Text(entry.Run.FinishedAt),
+            });
+        }
+
+        if (History.Count == 0 && Model.LastTaskName.Length > 0)
+        {
+            History.Add(new HistoryItemViewModel
+            {
+                Name = Model.LastTaskName,
+                Result = LastTaskResult,
+                ResultText = Model.LastTaskResult?.ToString() ?? "",
+                Time = LastTaskTime,
+            });
+        }
+    }
+}
+
+public static class TimeAgo
+{
+    public static string Text(DateTime? utc)
+    {
+        if (utc is null)
+        {
+            return "never";
+        }
+
+        var span = DateTime.UtcNow - utc.Value;
+        if (span.TotalSeconds < 90)
+        {
+            return "just now";
+        }
+
+        if (span.TotalMinutes < 60)
+        {
+            return $"{(int)span.TotalMinutes}m ago";
+        }
+
+        if (span.TotalHours < 24)
+        {
+            return $"{(int)span.TotalHours}h ago";
+        }
+
+        if (span.TotalDays < 14)
+        {
+            return $"{(int)span.TotalDays}d ago";
+        }
+
+        return utc.Value.ToLocalTime().ToString("yyyy-MM-dd");
+    }
 }
 
 public partial class HistoryItemViewModel : ObservableObject
@@ -100,22 +197,18 @@ public partial class GroupSectionViewModel : ObservableObject
 
 public partial class AccountsPageViewModel : ObservableObject
 {
-    private readonly List<AccountRowViewModel> allAccounts = new();
     private readonly Dictionary<string, bool> expandedState = new();
+    private readonly List<AccountRowViewModel> rows = new();
 
     public ObservableCollection<GroupSectionViewModel> Sections { get; } = new();
 
     public List<AccountRowViewModel> SelectedRows { get; } = new();
 
-    public ObservableCollection<string> Groups { get; } = new() { "default", "farm", "premium" };
-
-    public ObservableCollection<string> Tags { get; } = new() { "import:2026-10-27", "batch-1" };
-
     [ObservableProperty]
     private List<string> scopeFilters = new();
 
     public IReadOnlyList<string> StatusFilters { get; } =
-        new[] { "Any status", "Valid", "Invalid", "Locked", "Unchecked" };
+        new[] { "Any status", "Valid", "Invalid", "Locked", "Limited", "Unchecked" };
 
     [ObservableProperty]
     private string scopeFilter = "All accounts";
@@ -140,19 +233,27 @@ public partial class AccountsPageViewModel : ObservableObject
 
     public bool HasSelection => SelectedRows.Count > 0;
 
-    public string SelectionLabel => HasSelection
-        ? $"({SelectedRows.Count})"
-        : "";
-
     public bool IsEmpty => !IsLoading && Sections.Sum(s => s.Accounts.Count) == 0;
 
+    public string EmptyTitle => rows.Count == 0
+        ? "No accounts yet."
+        : "No accounts match the current filters.";
+
+    public string EmptyHint => rows.Count == 0
+        ? "Import a list or add one manually to get started."
+        : "Clear the filters, or import a list to fill this view.";
+
     public string SummaryText => HasSelection
-        ? $"{SelectedRows.Count} selected of {allAccounts.Count}"
-        : $"{allAccounts.Count} accounts";
+        ? $"{SelectedRows.Count} selected of {rows.Count}"
+        : $"{rows.Count} accounts";
 
     public AccountsPageViewModel()
     {
-        Seed();
+        foreach (var model in AppServices.Accounts)
+        {
+            rows.Add(new AccountRowViewModel(model));
+        }
+
         RefreshFilters();
         ApplyFilters();
     }
@@ -160,13 +261,21 @@ public partial class AccountsPageViewModel : ObservableObject
     public static string MaskToken(string token) =>
         token.Length <= 12 ? token : $"{token[..6]}…{token[^4..]}";
 
-    public void RefreshView() => ApplyFilters();
+    public void RefreshView()
+    {
+        foreach (var row in rows)
+        {
+            row.Sync();
+        }
+
+        ApplyFilters();
+    }
 
     private void RefreshFilters()
     {
         var scopes = new List<string> { "All accounts" };
-        scopes.AddRange(Groups.Select(g => $"Group: {g}"));
-        scopes.AddRange(Tags.Select(t => $"Tag: {t}"));
+        scopes.AddRange(AppServices.Groups.Groups.Select(g => $"Group: {g}"));
+        scopes.AddRange(AppServices.Groups.Tags.Select(t => $"Tag: {t}"));
         ScopeFilters = scopes;
         if (!ScopeFilters.Contains(ScopeFilter))
         {
@@ -174,11 +283,8 @@ public partial class AccountsPageViewModel : ObservableObject
         }
     }
 
-    partial void OnSelectedAccountChanged(AccountRowViewModel? value)
-    {
+    partial void OnSelectedAccountChanged(AccountRowViewModel? value) =>
         OnPropertyChanged(nameof(HasSelection));
-        OnPropertyChanged(nameof(SelectionLabel));
-    }
 
     partial void OnSearchTextChanged(string value) => ApplyFilters();
 
@@ -186,14 +292,13 @@ public partial class AccountsPageViewModel : ObservableObject
 
     partial void OnStatusFilterChanged(string value) => ApplyFilters();
 
-    public void SetSelection(IEnumerable<AccountRowViewModel> rows)
+    public void SetSelection(IEnumerable<AccountRowViewModel> selected)
     {
         SelectedRows.Clear();
-        SelectedRows.AddRange(rows);
+        SelectedRows.AddRange(selected);
         SelectedAccount = SelectedRows.FirstOrDefault();
         OnPropertyChanged(nameof(SummaryText));
         OnPropertyChanged(nameof(HasSelection));
-        OnPropertyChanged(nameof(SelectionLabel));
     }
 
     public void ClearSelection()
@@ -202,7 +307,6 @@ public partial class AccountsPageViewModel : ObservableObject
         SelectedAccount = null;
         OnPropertyChanged(nameof(SummaryText));
         OnPropertyChanged(nameof(HasSelection));
-        OnPropertyChanged(nameof(SelectionLabel));
     }
 
     [RelayCommand]
@@ -228,6 +332,7 @@ public partial class AccountsPageViewModel : ObservableObject
             return;
         }
 
+        row.LoadHistory();
         var dialog = new AccountCardDialog(new AccountCardViewModel(row, this))
         {
             Owner = System.Windows.Application.Current?.MainWindow,
@@ -243,6 +348,7 @@ public partial class AccountsPageViewModel : ObservableObject
             return;
         }
 
+        row.LoadHistory();
         var dialog = new AccountCardDialog(new AccountCardViewModel(row, this, 1))
         {
             Owner = System.Windows.Application.Current?.MainWindow,
@@ -251,47 +357,43 @@ public partial class AccountsPageViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private Task CheckSelectedAsync() => CheckAccountsAsync(SelectedRows.ToList());
+    private Task CheckSelectedAsync() => RunJobAsync("check_status", SelectedRows.ToList());
 
-    public async Task CheckAccountsAsync(IReadOnlyList<AccountRowViewModel> targets)
+    [RelayCommand]
+    private Task CheckOneAsync(AccountRowViewModel row) => RunJobAsync("check_status", new[] { row }.ToList());
+
+    public async Task RunJobAsync(string action, IReadOnlyList<AccountRowViewModel> targets)
     {
         if (targets.Count == 0)
         {
-            FooterMessage = "Select accounts to check";
+            FooterMessage = "Select accounts first";
             return;
         }
 
-        FooterMessage = $"Checking {targets.Count} accounts against Discord API...";
+        var models = targets.Select(t => t.Model).ToList();
+        var job = AppServices.Engine.CreateJob(
+            $"{action} • {models.Count} acc", action, "selection", models);
+        FooterMessage = $"Task {job.Name} running ({models.Count} accounts)...";
+
+        await Task.Run(() =>
+            AppServices.Engine.RunAsync(job, models, AppServices.Settings.Concurrency, CancellationToken.None));
+
         foreach (var row in targets)
         {
-            row.Status = "running";
-            row.StatusText = "Running";
+            row.Sync();
         }
 
-        await Task.Delay(800);
-        foreach (var row in targets)
-        {
-            var ok = row.Status != "invalid" && row.Status != "locked";
-            row.Status = ok ? "valid" : row.Status;
-            row.StatusText = ok ? "Valid" : row.StatusText;
-            row.LastChecked = "just now";
-            row.LastTaskName = "check_status";
-            row.LastTaskResult = ok ? "success" : "failed";
-            row.LastTaskTime = "just now";
-            row.History.Insert(0, new HistoryItemViewModel
-            {
-                Name = "check_status",
-                Result = ok ? "success" : "failed",
-                ResultText = ok ? "Success" : "Failed",
-                Time = "just now",
-            });
-        }
-
-        FooterMessage = $"Checked {targets.Count} accounts";
+        ApplyFilters();
+        var ok = job.Runs.Count(r => r.Status == RunStatus.Success);
+        var failed = job.Runs.Count(r => r.Status == RunStatus.Failed);
+        FooterMessage = $"Task done: {ok} ok / {failed} failed / {job.Runs.Count - ok - failed} skipped";
     }
 
     [RelayCommand]
     private void DeleteSelected() => DeleteAccounts(SelectedRows.ToList());
+
+    [RelayCommand]
+    private void DeleteOne(AccountRowViewModel row) => DeleteAccounts(new[] { row });
 
     public bool DeleteAccounts(IReadOnlyList<AccountRowViewModel> targets)
     {
@@ -302,7 +404,7 @@ public partial class AccountsPageViewModel : ObservableObject
         }
 
         if (!ConfirmDialog.Ask("Delete accounts",
-                $"Delete {targets.Count} account(s)? This removes them from storage and their Chrome profiles stay orphaned.",
+                $"Delete {targets.Count} account(s) from storage? Chrome profiles on disk are not touched.",
                 "Delete"))
         {
             return false;
@@ -310,33 +412,21 @@ public partial class AccountsPageViewModel : ObservableObject
 
         foreach (var row in targets)
         {
-            allAccounts.Remove(row);
+            rows.Remove(row);
+            AppServices.Accounts.Remove(row.Model);
         }
 
+        AppServices.PersistAccounts();
         ApplyFilters();
         FooterMessage = $"Deleted {targets.Count} accounts";
         return true;
     }
 
-    public void UseRandomPool(IReadOnlyList<AccountRowViewModel> targets)
-    {
-        if (targets.Count == 0)
-        {
-            FooterMessage = "Select accounts first";
-            return;
-        }
-
-        foreach (var row in targets)
-        {
-            row.ProxyMode = "random";
-            row.ProxyLabel = "random from pool";
-        }
-
-        FooterMessage = $"{targets.Count} account(s) switched to random pool proxy";
-    }
-
     [RelayCommand]
     private void SetProxy() => SetProxyFor(SelectedRows.ToList());
+
+    [RelayCommand]
+    private void SetProxyOne(AccountRowViewModel row) => SetProxyFor(new[] { row });
 
     public void SetProxyFor(IReadOnlyList<AccountRowViewModel> targets)
     {
@@ -355,20 +445,49 @@ public partial class AccountsPageViewModel : ObservableObject
             return;
         }
 
-        foreach (var row in targets)
+        try
         {
-            row.ProxyMode = "manual";
-            row.ProxyLabel = dialog.ProxyUrl.Trim();
+            Core.Net.ProxyEndpoint.Parse(dialog.ProxyUrl.Trim());
+        }
+        catch (FormatException exception)
+        {
+            FooterMessage = $"Bad proxy url: {exception.Message}";
+            return;
         }
 
+        foreach (var row in targets)
+        {
+            row.Model.ProxyMode = ProxyMode.Manual;
+            row.Model.ProxyUrl = dialog.ProxyUrl.Trim();
+            AppServices.Masker.Register(Core.Net.ProxyEndpoint.Parse(dialog.ProxyUrl.Trim()).Password);
+        }
+
+        AppServices.PersistAccounts();
+        RefreshView();
         FooterMessage = $"Manual proxy set for {targets.Count} account(s)";
     }
 
     [RelayCommand]
     private void UseRandomOne(AccountRowViewModel row) => UseRandomPool(new[] { row });
 
-    [RelayCommand]
-    private void SetProxyOne(AccountRowViewModel row) => SetProxyFor(new[] { row });
+    public void UseRandomPool(IReadOnlyList<AccountRowViewModel> targets)
+    {
+        if (targets.Count == 0)
+        {
+            FooterMessage = "Select accounts first";
+            return;
+        }
+
+        foreach (var row in targets)
+        {
+            row.Model.ProxyMode = ProxyMode.Random;
+            row.Model.ProxyUrl = null;
+        }
+
+        AppServices.PersistAccounts();
+        RefreshView();
+        FooterMessage = $"{targets.Count} account(s) switched to random pool proxy";
+    }
 
     [RelayCommand]
     private void OpenAccount()
@@ -381,6 +500,11 @@ public partial class AccountsPageViewModel : ObservableObject
 
         OpenAccountFor(SelectedAccount);
     }
+
+    [RelayCommand]
+    private void OpenAccountOne(AccountRowViewModel row) => OpenAccountFor(row);
+
+    private string? openSession;
 
     public void OpenAccountFor(AccountRowViewModel row)
     {
@@ -401,104 +525,189 @@ public partial class AccountsPageViewModel : ObservableObject
         FooterMessage = $"Chrome session opened for {row.Username} (real launch in step 19)";
     }
 
-    private string? openSession;
-
-    [RelayCommand]
-    private void OpenAccountOne(AccountRowViewModel row) => OpenAccountFor(row);
-
     [RelayCommand]
     private void Add()
     {
-        var vm = new AddEditAccountViewModel(Groups);
+        var vm = new AddEditAccountViewModel(AppServices.Groups.Groups);
         if (string.IsNullOrEmpty(vm.Tags))
         {
             vm.Tags = $"import:{DateTime.Now:yyyy-MM-dd}";
         }
 
-        var dialog = new AddEditAccountDialog(vm) { Owner = System.Windows.Application.Current?.MainWindow };
+        var dialog = new AddEditAccountDialog(vm)
+        {
+            Owner = System.Windows.Application.Current?.MainWindow,
+        };
         if (dialog.ShowDialog() != true)
         {
             return;
         }
 
-        var row = new AccountRowViewModel { UserId = "pending", LastChecked = "never" };
-        vm.ApplyTo(row);
-        allAccounts.Add(row);
-        ApplyFilters();
-        FooterMessage = $"Account {row.Username} added";
+        var model = new Account
+        {
+            Token = vm.Token.Trim(),
+            Email = string.IsNullOrWhiteSpace(vm.Email) ? null : vm.Email.Trim(),
+            Password = string.IsNullOrWhiteSpace(vm.Password) ? null : vm.Password,
+            Group = vm.Group,
+            Tags = ParseTags(vm.Tags),
+            Notes = "",
+        };
+        ApplyProxyFromDialog(model, vm);
+        model.Username = model.Email is null ? "acc_" + model.Token[..6] : model.Email.Split('@')[0];
+
+        AddModel(model, vm.Tags);
+        FooterMessage = $"Account {model.Username} added";
     }
+
+    public void ApplyProxyFromDialog(Account model, AddEditAccountViewModel vm)
+    {
+        if (vm.ProxyMode == "Manual" && !string.IsNullOrWhiteSpace(vm.ProxyUrl))
+        {
+            model.ProxyMode = ProxyMode.Manual;
+            model.ProxyUrl = vm.ProxyUrl.Trim();
+        }
+        else
+        {
+            model.ProxyMode = ProxyMode.Random;
+            model.ProxyUrl = null;
+        }
+    }
+
+    public void AddModel(Account model, string tagsRaw)
+    {
+        AppServices.Accounts.Add(model);
+        rows.Add(new AccountRowViewModel(model));
+        AppServices.Masker.Register(model.Token, model.Password);
+        foreach (var tag in ParseTags(tagsRaw))
+        {
+            if (!AppServices.Groups.Tags.Contains(tag))
+            {
+                AppServices.Groups.Tags.Add(tag);
+            }
+        }
+
+        if (!AppServices.Groups.Groups.Contains(model.Group))
+        {
+            AppServices.Groups.Groups.Add(model.Group);
+        }
+
+        AppServices.PersistAccounts();
+        AppServices.PersistGroups();
+        RefreshFilters();
+        ApplyFilters();
+    }
+
+    public static List<string> ParseTags(string raw) =>
+        raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Distinct()
+            .ToList();
 
     [RelayCommand]
     private void Import()
     {
-        var vm = new ImportViewModel(Groups, allAccounts.Select(a => a.TokenMasked));
-        var dialog = new ImportDialog(vm) { Owner = System.Windows.Application.Current?.MainWindow };
+        var vm = new ImportViewModel(AppServices.Groups.Groups,
+            AppServices.Accounts.Select(a => a.Token));
+        var dialog = new ImportDialog(vm)
+        {
+            Owner = System.Windows.Application.Current?.MainWindow,
+        };
         if (dialog.ShowDialog() != true)
         {
             return;
         }
 
-        var touched = 0;
+        var added = 0;
+        var updated = 0;
         foreach (var parsed in vm.Applied)
         {
-            var masked = MaskToken(parsed.Token);
-            var existing = allAccounts.FirstOrDefault(a => a.TokenMasked == masked);
-            var row = existing ?? new AccountRowViewModel
+            var existing = AppServices.Accounts.FirstOrDefault(a => a.Token == parsed.Token);
+            if (existing is not null)
             {
-                UserId = "pending",
-                Status = "unchecked",
-                StatusText = "Unchecked",
-                LastChecked = "never",
+                if (parsed.Email is not null)
+                {
+                    existing.Email = parsed.Email;
+                }
+
+                if (parsed.Password is not null)
+                {
+                    existing.Password = parsed.Password;
+                }
+
+                if (vm.ProxyPolicy == "As in file (manual)" && parsed.Proxy is not null)
+                {
+                    existing.ProxyMode = ProxyMode.Manual;
+                    existing.ProxyUrl = parsed.Proxy;
+                }
+
+                updated++;
+                continue;
+            }
+
+            var model = new Account
+            {
+                Token = parsed.Token!,
+                Email = parsed.Email,
+                Password = parsed.Password,
+                Group = vm.Group,
+                Tags = ParseTags(vm.Tags),
             };
-
-            row.TokenMasked = masked;
-            row.Username = parsed.Email is null
-                ? "acc_" + parsed.Token[..6]
-                : parsed.Email.Split('@')[0];
-            row.Group = vm.Group;
-            row.Tags = vm.Tags;
-            if (vm.ProxyPolicy == "As in file (manual)" && !string.IsNullOrWhiteSpace(parsed.Proxy))
+            model.Username = model.Email is null ? "acc_" + model.Token[..6] : model.Email.Split('@')[0];
+            if (vm.ProxyPolicy == "As in file (manual)" && parsed.Proxy is not null)
             {
-                row.ProxyMode = "manual";
-                row.ProxyLabel = parsed.Proxy;
-            }
-            else
-            {
-                row.ProxyMode = "random";
-                row.ProxyLabel = "random from pool";
+                model.ProxyMode = ProxyMode.Manual;
+                model.ProxyUrl = parsed.Proxy;
             }
 
-            if (existing is null)
-            {
-                allAccounts.Add(row);
-            }
-
-            touched++;
+            AppServices.Accounts.Add(model);
+            rows.Add(new AccountRowViewModel(model));
+            added++;
         }
 
+        foreach (var tag in ParseTags(vm.Tags))
+        {
+            if (!AppServices.Groups.Tags.Contains(tag))
+            {
+                AppServices.Groups.Tags.Add(tag);
+            }
+        }
+
+        if (!AppServices.Groups.Groups.Contains(vm.Group))
+        {
+            AppServices.Groups.Groups.Add(vm.Group);
+        }
+
+        foreach (var model in AppServices.Accounts)
+        {
+            AppServices.Masker.Register(model.Token, model.Password);
+        }
+
+        AppServices.PersistAccounts();
+        AppServices.PersistGroups();
+        RefreshFilters();
         ApplyFilters();
-        FooterMessage = $"Import applied: {touched} accounts";
+        FooterMessage = $"Import applied: {added} added, {updated} updated";
     }
 
     [RelayCommand]
     private void ManageGroups()
     {
-        var vm = new ManageGroupsViewModel(Groups, Tags);
-        var dialog = new ManageGroupsDialog(vm) { Owner = System.Windows.Application.Current?.MainWindow };
+        var vm = new ManageGroupsViewModel(AppServices.Groups.Groups, AppServices.Groups.Tags);
+        var dialog = new ManageGroupsDialog(vm)
+        {
+            Owner = System.Windows.Application.Current?.MainWindow,
+        };
         dialog.ShowDialog();
 
-        Groups.Clear();
-        foreach (var group in vm.Groups)
+        AppServices.Groups.Groups.Clear();
+        AppServices.Groups.Groups.AddRange(vm.Groups);
+        AppServices.Groups.Tags.Clear();
+        AppServices.Groups.Tags.AddRange(vm.Tags);
+        if (!AppServices.Groups.Groups.Contains("default"))
         {
-            Groups.Add(group);
+            AppServices.Groups.Groups.Insert(0, "default");
         }
 
-        Tags.Clear();
-        foreach (var tag in vm.Tags)
-        {
-            Tags.Add(tag);
-        }
-
+        AppServices.PersistGroups();
         RefreshFilters();
         ApplyFilters();
         FooterMessage = "Groups and tags updated";
@@ -507,8 +716,8 @@ public partial class AccountsPageViewModel : ObservableObject
     [RelayCommand]
     private void Export()
     {
-        var rows = SelectedRows.Count > 0 ? SelectedRows.ToList() : allAccounts.ToList();
-        if (rows.Count == 0)
+        var targets = SelectedRows.Count > 0 ? SelectedRows.ToList() : rows.ToList();
+        if (targets.Count == 0)
         {
             FooterMessage = "Nothing to export";
             return;
@@ -528,32 +737,36 @@ public partial class AccountsPageViewModel : ObservableObject
         if (dialog.FileName.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
         {
             builder.AppendLine("[");
-            for (var i = 0; i < rows.Count; i++)
+            for (var i = 0; i < targets.Count; i++)
             {
-                var row = rows[i];
+                var model = targets[i].Model;
                 builder.AppendLine("  {");
-                builder.AppendLine($"    \"username\": \"{row.Username}\",");
-                builder.AppendLine($"    \"token\": \"{row.TokenMasked}\",");
-                builder.AppendLine($"    \"proxy\": \"{row.ProxyLabel}\",");
-                builder.AppendLine($"    \"status\": \"{row.Status}\",");
-                builder.AppendLine($"    \"group\": \"{row.Group}\",");
-                builder.AppendLine($"    \"tags\": \"{row.Tags}\"");
-                builder.AppendLine(i == rows.Count - 1 ? "  }" : "  },");
+                builder.AppendLine($"    \"username\": \"{model.Username}\",");
+                builder.AppendLine($"    \"token\": \"{model.Token}\",");
+                builder.AppendLine($"    \"proxy_mode\": \"{model.ProxyMode.ToString().ToLowerInvariant()}\",");
+                builder.AppendLine($"    \"proxy\": \"{model.ProxyUrl ?? ""}\",");
+                builder.AppendLine($"    \"status\": \"{model.Status.ToString().ToLowerInvariant()}\",");
+                builder.AppendLine($"    \"group\": \"{model.Group}\",");
+                builder.AppendLine($"    \"tags\": \"{string.Join(",", model.Tags)}\"");
+                builder.AppendLine(i == targets.Count - 1 ? "  }" : "  },");
             }
 
             builder.AppendLine("]");
         }
         else
         {
-            foreach (var row in rows)
+            foreach (var row in targets)
             {
-                builder.AppendLine(
-                    $"{row.Username}\t{row.TokenMasked}\t{row.ProxyLabel}\t{row.Status}\t{row.Group}\t{row.Tags}");
+                var model = row.Model;
+                var proxy = model.ProxyMode == ProxyMode.Manual ? model.ProxyUrl ?? "" : "";
+                builder.AppendLine(proxy.Length > 0
+                    ? $"{model.Email ?? ""}:{model.Password ?? ""}:{model.Token}:{proxy}"
+                    : $"{model.Email ?? ""}:{model.Password ?? ""}:{model.Token}");
             }
         }
 
         File.WriteAllText(dialog.FileName, builder.ToString());
-        FooterMessage = $"Exported {rows.Count} accounts to {Path.GetFileName(dialog.FileName)}";
+        FooterMessage = $"Exported {targets.Count} accounts to {Path.GetFileName(dialog.FileName)}";
     }
 
     [RelayCommand]
@@ -564,19 +777,13 @@ public partial class AccountsPageViewModel : ObservableObject
             return;
         }
 
-        System.Windows.Clipboard.SetText(row.TokenMasked);
+        System.Windows.Clipboard.SetText(row.Model.Token);
         FooterMessage = "Token copied to clipboard";
     }
 
-    [RelayCommand]
-    private Task CheckOneAsync(AccountRowViewModel row) => CheckAccountsAsync(new[] { row });
-
-    [RelayCommand]
-    private void DeleteOne(AccountRowViewModel row) => DeleteAccounts(new[] { row });
-
     private void ApplyFilters()
     {
-        var query = allAccounts.AsEnumerable();
+        var query = rows.AsEnumerable();
 
         if (ScopeFilter.StartsWith("Group: ", StringComparison.Ordinal))
         {
@@ -586,7 +793,7 @@ public partial class AccountsPageViewModel : ObservableObject
         else if (ScopeFilter.StartsWith("Tag: ", StringComparison.Ordinal))
         {
             var tag = ScopeFilter["Tag: ".Length..];
-            query = query.Where(a => a.Tags.Contains(tag, StringComparison.OrdinalIgnoreCase));
+            query = query.Where(a => a.Model.Tags.Contains(tag, StringComparer.OrdinalIgnoreCase));
         }
 
         if (StatusFilter != "Any status")
@@ -603,7 +810,7 @@ public partial class AccountsPageViewModel : ObservableObject
         }
 
         var filtered = query.ToList();
-        var order = Groups.ToList();
+        var order = AppServices.Groups.Groups.ToList();
         foreach (var group in filtered.Select(a => a.Group).Distinct())
         {
             if (!order.Contains(group))
@@ -615,8 +822,8 @@ public partial class AccountsPageViewModel : ObservableObject
         Sections.Clear();
         foreach (var groupName in order)
         {
-            var rows = filtered.Where(a => a.Group == groupName).ToList();
-            if (rows.Count == 0)
+            var groupRows = filtered.Where(a => a.Group == groupName).ToList();
+            if (groupRows.Count == 0)
             {
                 continue;
             }
@@ -626,7 +833,7 @@ public partial class AccountsPageViewModel : ObservableObject
                 Name = groupName,
                 IsExpanded = expandedState.GetValueOrDefault(groupName, true),
             };
-            foreach (var row in rows)
+            foreach (var row in groupRows)
             {
                 section.Accounts.Add(row);
             }
@@ -636,51 +843,8 @@ public partial class AccountsPageViewModel : ObservableObject
 
         ClearSelection();
         OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(EmptyTitle));
+        OnPropertyChanged(nameof(EmptyHint));
         OnPropertyChanged(nameof(SummaryText));
     }
-
-    private void Seed()
-    {
-        allAccounts.AddRange(new[]
-        {
-            Row("nightowl_88", "198612043311778816", "MTk4Nj…ZmJh", "manual", "US • pool-us:10023", "valid", "Valid", "2h ago", "default", "import:2026-10-27", "check_status", "success", "2h ago"),
-            Row("k.marlow", "204118776554332672", "MjA0M…RkYw", "random", "random from pool", "valid", "Valid", "2h ago", "default", "import:2026-10-27", "check_status", "success", "2h ago"),
-            Row("pixiedust", "211903445221900288", "MjExO…MjA4", "manual", "DE • pool-de:10311", "locked", "Locked", "1d ago", "default", "import:2026-10-27, batch-1", "send_dm", "failed", "1d ago"),
-            Row("ravenclaw22", "219887120334556160", "MjE5O…xNjAw", "random", "random from pool", "invalid", "Invalid", "3h ago", "default", "import:2026-10-27", "check_status", "failed", "3h ago"),
-            Row("moonpie_x", "226554908112334848", "MjI2N…4ODQ4", "random", "random from pool", "unchecked", "Unchecked", "never", "default", "import:2026-10-27", "", "", ""),
-            Row("silentbob", "233221667890113536", "MjMzM…zNTM2", "manual", "FR • pool-fr:10219", "valid", "Valid", "5h ago", "premium", "batch-1", "send_dm", "success", "5h ago"),
-            Row("quartz77", "240998445667892224", "MjQwO…yMjI0", "random", "random from pool", "limited", "Limited", "20m ago", "farm", "batch-1", "send_dm", "failed", "20m ago"),
-            Row("velvet_fox", "247665223445670912", "MjQ3N…wOTEy", "manual", "US • pool-us:10071", "valid", "Valid", "1h ago", "farm", "import:2026-10-27, batch-1", "send_dm", "success", "1h ago"),
-        });
-
-        foreach (var row in allAccounts)
-        {
-            row.History.Add(new HistoryItemViewModel
-            {
-                Name = row.LastTaskName.Length > 0 ? row.LastTaskName : "check_status",
-                Result = row.LastTaskResult.Length > 0 ? row.LastTaskResult : "success",
-                ResultText = row.LastTaskResult == "failed" ? "Failed" : "Success",
-                Time = row.LastChecked,
-            });
-        }
-    }
-
-    private static AccountRowViewModel Row(string username, string userId, string token, string proxyMode,
-        string proxyLabel, string status, string statusText, string lastChecked, string group, string tags,
-        string lastTaskName, string lastTaskResult, string lastTaskTime) => new()
-        {
-            Username = username,
-            UserId = userId,
-            TokenMasked = token,
-            ProxyMode = proxyMode,
-            ProxyLabel = proxyLabel,
-            Status = status,
-            StatusText = statusText,
-            LastChecked = lastChecked,
-            Group = group,
-            Tags = tags,
-            LastTaskName = lastTaskName,
-            LastTaskResult = lastTaskResult,
-            LastTaskTime = lastTaskTime,
-        };
 }

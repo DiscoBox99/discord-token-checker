@@ -1,11 +1,17 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DiscoBox.Core.Models;
+using DiscoBox.Core.Net;
+using DiscoBox.ProfileManager.Services;
+using DiscoBox.ProfileManager.ViewModels;
 
 namespace DiscoBox.ProfileManager.ViewModels;
 
 public partial class ProxyRowViewModel : ObservableObject
 {
+    public ProxyLine Model { get; }
+
     [ObservableProperty]
     private string endpoint = "";
 
@@ -22,10 +28,35 @@ public partial class ProxyRowViewModel : ObservableObject
     private string exitIp = "";
 
     [ObservableProperty]
-    private string source = "pool";
-
-    [ObservableProperty]
     private string lastCheck = "never";
+
+    public ProxyRowViewModel(ProxyLine model)
+    {
+        Model = model;
+        Sync();
+    }
+
+    public void Sync()
+    {
+        Endpoint = MaskedUrl(Model.Url);
+        Country = string.IsNullOrWhiteSpace(Model.Country) ? "manual" : Model.Country;
+        Status = Model.Status.ToString().ToLowerInvariant();
+        StatusText = Model.Status.ToString();
+        ExitIp = Model.ExitIp ?? "";
+        LastCheck = TimeAgo.Text(Model.LastCheck);
+    }
+
+    private static string MaskedUrl(string url)
+    {
+        try
+        {
+            return ProxyEndpoint.Parse(url).MaskedUrl;
+        }
+        catch (FormatException)
+        {
+            return url;
+        }
+    }
 }
 
 public partial class ProxySectionViewModel : ObservableObject
@@ -48,6 +79,8 @@ public partial class ProxySectionViewModel : ObservableObject
 
 public partial class ProxiesPageViewModel : ObservableObject
 {
+    private readonly List<ProxyRowViewModel> rows = new();
+
     public ObservableCollection<ProxySectionViewModel> Sections { get; } = new();
 
     public List<ProxyRowViewModel> SelectedRows { get; } = new();
@@ -75,24 +108,29 @@ public partial class ProxiesPageViewModel : ObservableObject
     public bool IsEmpty => !IsLoading && Sections.Sum(s => s.Proxies.Count) == 0;
 
     public string SummaryText => HasSelection
-        ? $"{SelectedRows.Count} selected of {MockPool.Lines.Count}"
-        : $"{MockPool.Lines.Count} lines • {Count("free")} free • {Count("bound")} bound • {Count("dead")} dead";
+        ? $"{SelectedRows.Count} selected of {rows.Count}"
+        : $"{rows.Count} lines • {Count(ProxyStatus.Free)} free • {Count(ProxyStatus.Dead)} dead";
 
     public ProxiesPageViewModel()
     {
+        foreach (var line in AppServices.Pool.Snapshot())
+        {
+            rows.Add(new ProxyRowViewModel(line));
+        }
+
         ApplyFilters();
     }
 
-    private static int Count(string status) => MockPool.Lines.Count(p => p.Status == status);
+    private int Count(ProxyStatus status) => rows.Count(r => r.Model.Status == status);
 
     partial void OnStatusFilterChanged(string value) => ApplyFilters();
 
     partial void OnSearchTextChanged(string value) => ApplyFilters();
 
-    public void SetSelection(IEnumerable<ProxyRowViewModel> rows)
+    public void SetSelection(IEnumerable<ProxyRowViewModel> selected)
     {
         SelectedRows.Clear();
-        SelectedRows.AddRange(rows);
+        SelectedRows.AddRange(selected);
         OnPropertyChanged(nameof(SummaryText));
         OnPropertyChanged(nameof(HasSelection));
     }
@@ -113,14 +151,18 @@ public partial class ProxiesPageViewModel : ObservableObject
             return;
         }
 
-        MockPool.Lines.Add(new ProxyRowViewModel
+        try
         {
-            Endpoint = dialog.ProxyUrl.Trim(),
-            Country = "manual",
-            Source = "manual",
-        });
-        ApplyFilters();
-        FooterMessage = "Proxy added to pool";
+            var line = AppServices.Pool.Add(dialog.ProxyUrl.Trim());
+            AppServices.Masker.Register(ProxyEndpoint.Parse(line.Url).Password);
+            rows.Add(new ProxyRowViewModel(line));
+            ApplyFilters();
+            FooterMessage = "Proxy added to pool";
+        }
+        catch (FormatException exception)
+        {
+            FooterMessage = $"Bad proxy url: {exception.Message}";
+        }
     }
 
     [RelayCommand]
@@ -135,21 +177,40 @@ public partial class ProxiesPageViewModel : ObservableObject
         var targets = SelectedRows.ToList();
         IsLoading = true;
         FooterMessage = $"Checking {targets.Count} proxies via echo services...";
+
         foreach (var row in targets)
         {
-            row.Status = "running";
-            row.StatusText = "Running";
+            ProxyEndpoint endpoint;
+            try
+            {
+                endpoint = ProxyEndpoint.Parse(row.Model.Url);
+            }
+            catch (FormatException)
+            {
+                row.Model.Status = ProxyStatus.Dead;
+                row.Sync();
+                continue;
+            }
+
+            var check = await EchoChecker.CheckAsync(endpoint);
+            row.Model.LastCheck = DateTime.UtcNow;
+            if (check.Ok)
+            {
+                row.Model.ExitIp = check.ExitIp;
+                if (row.Model.Status == ProxyStatus.Dead)
+                {
+                    row.Model.Status = ProxyStatus.Free;
+                }
+            }
+            else if (!check.Transient)
+            {
+                row.Model.Status = ProxyStatus.Dead;
+            }
+
+            row.Sync();
         }
 
-        await Task.Delay(700);
-        foreach (var row in targets)
-        {
-            row.Status = "free";
-            row.StatusText = "Free";
-            row.ExitIp = "203.0.113." + new Random().Next(2, 254);
-            row.LastCheck = "just now";
-        }
-
+        AppServices.Pool.Persist();
         IsLoading = false;
         ApplyFilters();
         FooterMessage = $"Checked {targets.Count} proxies";
@@ -164,11 +225,8 @@ public partial class ProxiesPageViewModel : ObservableObject
             return;
         }
 
-        var bound = SelectedRows.Count(p => p.Status == "bound");
-        var message = bound > 0
-            ? $"Delete {SelectedRows.Count} proxy line(s)? {bound} of them are bound to accounts and will be released."
-            : $"Delete {SelectedRows.Count} proxy line(s)?";
-        if (!Views.Dialogs.ConfirmDialog.Ask("Delete proxies", message, "Delete"))
+        if (!Views.Dialogs.ConfirmDialog.Ask("Delete proxies",
+                $"Delete {SelectedRows.Count} proxy line(s) from the pool?", "Delete"))
         {
             return;
         }
@@ -176,7 +234,8 @@ public partial class ProxiesPageViewModel : ObservableObject
         var count = SelectedRows.Count;
         foreach (var row in SelectedRows.ToList())
         {
-            MockPool.Lines.Remove(row);
+            AppServices.Pool.Remove(row.Model.Id);
+            rows.Remove(row);
         }
 
         SelectedRows.Clear();
@@ -186,7 +245,7 @@ public partial class ProxiesPageViewModel : ObservableObject
 
     private void ApplyFilters()
     {
-        var query = MockPool.Lines.AsEnumerable();
+        var query = rows.AsEnumerable();
         if (StatusFilter != "Any status")
         {
             query = query.Where(p => p.StatusText == StatusFilter);

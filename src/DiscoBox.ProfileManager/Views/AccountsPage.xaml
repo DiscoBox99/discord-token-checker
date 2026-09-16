@@ -202,9 +202,9 @@
 
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
                         Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}">
-                <TextBlock Text="No accounts match the current filters."
+                <TextBlock Text="{Binding EmptyTitle}"
                            Style="{StaticResource Text.SectionTitle}" HorizontalAlignment="Center"/>
-                <TextBlock Text="Clear the filters, or import a list to fill this view."
+                <TextBlock Text="{Binding EmptyHint}"
                            Style="{StaticResource Text.Muted}" HorizontalAlignment="Center" Margin="0,6,0,14"/>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                     <Button Content="Clear filters" Command="{Binding ClearFiltersCommand}"/>

@@ -16,6 +16,18 @@ public partial class App : Application
             StartupPage = e.Args[0];
         }
 
+        try
+        {
+            Services.AppServices.Init();
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show($"Failed to initialize storage: {exception.Message}", "DiscoBox",
+                MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+            return;
+        }
+
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
     }

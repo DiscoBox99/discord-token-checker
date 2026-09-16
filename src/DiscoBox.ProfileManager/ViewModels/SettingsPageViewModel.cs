@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using DiscoBox.ProfileManager.Services;
 using Microsoft.Win32;
 
 namespace DiscoBox.ProfileManager.ViewModels;
@@ -7,26 +8,51 @@ namespace DiscoBox.ProfileManager.ViewModels;
 public partial class SettingsPageViewModel : ObservableObject
 {
     [ObservableProperty]
-    private string dataDir = System.IO.Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DiscoBox");
+    private string dataDir;
 
     [ObservableProperty]
-    private string chromePath = "";
+    private string chromePath;
 
     [ObservableProperty]
-    private string gostPath = "";
+    private string gostPath;
 
     [ObservableProperty]
-    private string concurrency = "3";
+    private string concurrency;
 
     [ObservableProperty]
-    private string logLevel = "Info";
+    private string logLevel;
 
     [ObservableProperty]
-    private string footerMessage = "Settings are applied when real storage lands (step 17)";
+    private string footerMessage = "Changes apply after Save; data dir change applies on restart";
 
     public IReadOnlyList<string> LogLevels { get; } =
         new[] { "Debug", "Info", "Warning", "Error" };
+
+    public SettingsPageViewModel()
+    {
+        var settings = AppServices.Settings;
+        dataDir = AppServices.DataDir;
+        chromePath = settings.ChromePath;
+        gostPath = settings.GostPath;
+        concurrency = settings.Concurrency.ToString();
+        logLevel = settings.LogLevel;
+    }
+
+    [RelayCommand]
+    private void Save()
+    {
+        var settings = AppServices.Settings;
+        settings.DataDir = DataDir.Trim();
+        settings.ChromePath = ChromePath.Trim();
+        settings.GostPath = GostPath.Trim();
+        settings.Concurrency = int.TryParse(Concurrency, out var workers) && workers > 0 ? workers : 3;
+        settings.LogLevel = LogLevel;
+        AppServices.PersistSettings();
+        AppServices.Logger.SetLevel(Enum.TryParse<Core.Logging.LogLevel>(LogLevel, true, out var level)
+            ? level
+            : Core.Logging.LogLevel.Info);
+        FooterMessage = "Settings saved";
+    }
 
     [RelayCommand]
     private void BrowseDataDir()
@@ -35,7 +61,6 @@ public partial class SettingsPageViewModel : ObservableObject
         if (dialog.ShowDialog() == true)
         {
             DataDir = dialog.FolderName;
-            FooterMessage = "Data directory updated";
         }
     }
 
@@ -49,7 +74,6 @@ public partial class SettingsPageViewModel : ObservableObject
         if (dialog.ShowDialog() == true)
         {
             ChromePath = dialog.FileName;
-            FooterMessage = "Chrome path updated";
         }
     }
 
@@ -80,7 +104,6 @@ public partial class SettingsPageViewModel : ObservableObject
         if (dialog.ShowDialog() == true)
         {
             GostPath = dialog.FileName;
-            FooterMessage = "gost path updated";
         }
     }
 }

@@ -57,6 +57,25 @@ public class JobEngine
 
     public void Register(IJobAction action) => actions[action.Name] = action;
 
+    public void LoadExisting()
+    {
+        var existing = store.Load();
+        lock (gate)
+        {
+            jobs.Clear();
+            jobs.AddRange(existing);
+            foreach (var job in jobs.Where(j => j.Status is JobStatus.Queued or JobStatus.Running))
+            {
+                job.Status = JobStatus.Cancelled;
+                foreach (var run in job.Runs.Where(r => r.Status is RunStatus.Pending or RunStatus.Running))
+                {
+                    run.Status = RunStatus.Skipped;
+                    run.Note = "app restarted";
+                }
+            }
+        }
+    }
+
     public Job CreateJob(string name, string actionName, string selection, IReadOnlyList<Account> accounts)
     {
         if (!actions.ContainsKey(actionName))
