@@ -62,7 +62,7 @@
                                         Margin="6,-3,0,0" Click="CopyToken_Click" ToolTip="Copy token"/>
                             </StackPanel>
                             <TextBlock Grid.Row="1" Grid.Column="0" Text="Proxy" Style="{StaticResource Text.Muted}" Margin="0,7,0,0"/>
-                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Row.ProxyLabel}" Style="{StaticResource Text.Mono}" Margin="0,7,0,0"/>
+                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Row.ProxyFull}" Style="{StaticResource Text.Mono}" Margin="0,7,0,0"/>
                             <TextBlock Grid.Row="2" Grid.Column="0" Text="Group" Style="{StaticResource Text.Muted}" Margin="0,7,0,0"/>
                             <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Row.Group}" Style="{StaticResource Text.Body}" Margin="0,7,0,0"/>
                             <TextBlock Grid.Row="3" Grid.Column="0" Text="Tags" Style="{StaticResource Text.Muted}" Margin="0,7,0,0"/>

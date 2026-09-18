@@ -29,6 +29,9 @@ public partial class AccountRowViewModel : ObservableObject
     private string proxyLabel = "";
 
     [ObservableProperty]
+    private string proxyFull = "";
+
+    [ObservableProperty]
     private string status = "unchecked";
 
     [ObservableProperty]
@@ -78,9 +81,16 @@ public partial class AccountRowViewModel : ObservableObject
         Username = Model.Username;
         UserId = Model.UserId;
         TokenMasked = AccountsPageViewModel.MaskToken(Model.Token);
-        ProxyLabel = Model.ProxyMode == ProxyMode.Manual && !string.IsNullOrWhiteSpace(Model.ProxyUrl)
-            ? Model.ProxyUrl!
-            : "random from pool";
+        if (Model.ProxyMode == ProxyMode.Manual && !string.IsNullOrWhiteSpace(Model.ProxyUrl))
+        {
+            ProxyFull = Model.ProxyUrl!;
+            ProxyLabel = AccountsPageViewModel.SchemeOf(Model.ProxyUrl!);
+        }
+        else
+        {
+            ProxyFull = "";
+            ProxyLabel = "random from pool";
+        }
         Status = Model.Status.ToString().ToLowerInvariant();
         StatusText = Model.Status.ToString();
         LastChecked = TimeAgo.Text(Model.LastChecked);
@@ -260,6 +270,18 @@ public partial class AccountsPageViewModel : ObservableObject
 
     public static string MaskToken(string token) =>
         token.Length <= 12 ? token : $"{token[..6]}…{token[^4..]}";
+
+    public static string SchemeOf(string url)
+    {
+        try
+        {
+            return Core.Net.ProxyEndpoint.Parse(url).Scheme;
+        }
+        catch (FormatException)
+        {
+            return "manual";
+        }
+    }
 
     public void RefreshView()
     {

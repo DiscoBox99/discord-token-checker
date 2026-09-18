@@ -51,7 +51,8 @@
                            Foreground="{StaticResource Brush.Text.Primary}" VerticalAlignment="Center"/>
             </StackPanel>
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center"
+                        shell:WindowChrome.IsHitTestVisibleInChrome="True">
                 <RadioButton GroupName="Nav" Style="{StaticResource NavTab}" IsChecked="True"
                              Command="{Binding NavigateCommand}" CommandParameter="accounts"
                              Content="Accounts"/>
