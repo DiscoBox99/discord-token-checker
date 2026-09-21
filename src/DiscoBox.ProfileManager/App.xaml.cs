@@ -32,6 +32,19 @@ public partial class App : Application
         AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
     }
 
+    protected override void OnExit(ExitEventArgs e)
+    {
+        try
+        {
+            Services.AppServices.OpenAccount.CloseAsync().GetAwaiter().GetResult();
+        }
+        catch
+        {
+        }
+
+        base.OnExit(e);
+    }
+
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         WriteCrash(e.Exception);

@@ -1,0 +1,180 @@
+using DiscoBox.Core.Logging;
+using DiscoBox.Core.Models;
+using DiscoBox.Core.Proxy;
+
+namespace DiscoBox.Core.Chrome;
+
+public class OpenAccountService
+{
+    private readonly object gate = new();
+    private readonly ProfileStore profiles;
+    private readonly ChromeLauncher launcher;
+    private readonly DiscordAuthInjector injector;
+    private readonly FileLogger logger;
+    private readonly Func<string> chromePathProvider;
+    private readonly Func<string> gostPathProvider;
+    private ChromeSession? current;
+
+    public OpenAccountService(ProfileStore profiles, ChromeLauncher launcher, DiscordAuthInjector injector,
+        FileLogger logger, Func<string> chromePathProvider, Func<string> gostPathProvider)
+    {
+        this.profiles = profiles;
+        this.launcher = launcher;
+        this.injector = injector;
+        this.logger = logger;
+        this.chromePathProvider = chromePathProvider;
+        this.gostPathProvider = gostPathProvider;
+    }
+
+    public string? CurrentAccountId
+    {
+        get
+        {
+            lock (gate)
+            {
+                return current?.AccountId;
+            }
+        }
+    }
+
+    public event Action<string>? SessionClosed;
+
+    public async Task<(bool Ok, string Message)> OpenAsync(Account account, ResolvedProxy? proxy,
+        CancellationToken token)
+    {
+        lock (gate)
+        {
+            if (current is not null)
+            {
+                return current.AccountId == account.Id
+                    ? (true, $"Session for {account.Username} is already open")
+                    : (false, $"Close the open session first (one Chrome session at a time)");
+            }
+        }
+
+        var chromePath = chromePathProvider();
+        if (string.IsNullOrWhiteSpace(chromePath) || !File.Exists(chromePath))
+        {
+            return (false, "Chrome path is not set or missing (Settings → Browser)");
+        }
+
+        var workDir = Path.Combine(Path.GetTempPath(), "DiscoBox", account.Id);
+        try
+        {
+            profiles.UnzipTo(account.Id, workDir);
+
+            GostBridge? bridge = null;
+            string? proxyServer = null;
+            if (proxy is not null)
+            {
+                if (proxy.Endpoint.User is not null)
+                {
+                    var gostPath = gostPathProvider();
+                    if (string.IsNullOrWhiteSpace(gostPath) || !File.Exists(gostPath))
+                    {
+                        return (false, "Proxy needs auth bridge: set gost path in Settings");
+                    }
+
+                    bridge = await GostBridge.StartAsync(gostPath, proxy.Endpoint, logger, token);
+                    proxyServer = bridge.ProxyServerArg;
+                }
+                else
+                {
+                    proxyServer = $"{proxy.Endpoint.Scheme}://{proxy.Endpoint.Host}:{proxy.Endpoint.Port}";
+                }
+            }
+
+            var session = launcher.Launch(chromePath, account.Id, workDir, proxyServer);
+            session = new ChromeSession
+            {
+                AccountId = session.AccountId,
+                Process = session.Process,
+                WorkDir = session.WorkDir,
+                DebugPort = session.DebugPort,
+                Bridge = bridge,
+            };
+
+            try
+            {
+                await injector.InjectAsync(session.DebugPort, account.Token, token);
+            }
+            catch (Exception exception)
+            {
+                logger.Warn("chrome", $"token injection failed, leaving browser as is: {exception.Message}");
+            }
+
+            lock (gate)
+            {
+                current = session;
+            }
+
+            _ = Task.Run(() => MonitorExitAsync(session));
+            logger.Info("chrome", $"session opened for account {account.Username}");
+            return (true, $"Chrome session opened for {account.Username}");
+        }
+        catch (Exception exception)
+        {
+            logger.Error("chrome", $"failed to open session for {account.Username}", exception);
+            return (false, $"Failed to open session: {exception.Message}");
+        }
+    }
+
+    public Task CloseAsync()
+    {
+        ChromeSession? session;
+        lock (gate)
+        {
+            session = current;
+        }
+
+        if (session is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        try
+        {
+            if (!session.Process.HasExited)
+            {
+                session.Process.Kill(entireProcessTree: true);
+            }
+        }
+        catch (Exception exception)
+        {
+            logger.Warn("chrome", $"session kill issue: {exception.Message}");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    private async Task MonitorExitAsync(ChromeSession session)
+    {
+        try
+        {
+            await launcher.WaitForExitAsync(session);
+        }
+        finally
+        {
+            session.Bridge?.Dispose();
+            try
+            {
+                profiles.ZipFrom(session.AccountId, session.WorkDir);
+                logger.Info("chrome", $"profile for {session.AccountId} packed back to zip");
+            }
+            catch (Exception exception)
+            {
+                logger.Error("chrome", $"profile packing failed for {session.AccountId}", exception);
+            }
+
+            lock (gate)
+            {
+                if (ReferenceEquals(current, session))
+                {
+                    current = null;
+                }
+            }
+
+            SessionClosed?.Invoke(session.AccountId);
+        }
+    }
+}

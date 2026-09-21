@@ -1,0 +1,75 @@
+using System.Text.Json;
+using DiscoBox.Core.Logging;
+using PuppeteerSharp;
+
+namespace DiscoBox.Core.Chrome;
+
+public class DiscordAuthInjector
+{
+    private readonly FileLogger logger;
+
+    public DiscordAuthInjector(FileLogger logger)
+    {
+        this.logger = logger;
+    }
+
+    public async Task InjectAsync(int debugPort, string token, CancellationToken token2 = default)
+    {
+        await WaitForDebugPortAsync(debugPort, token2);
+
+        var browser = await Puppeteer.ConnectAsync(new ConnectOptions
+        {
+            BrowserURL = $"http://127.0.0.1:{debugPort}",
+            DefaultViewport = null,
+        });
+
+        var page = (await browser.PagesAsync())
+            .FirstOrDefault(p => p.Url.StartsWith("https://discord.com", StringComparison.Ordinal));
+        if (page is null)
+        {
+            page = await browser.NewPageAsync();
+            await page.GoToAsync("https://discord.com/login", WaitUntilNavigation.Networkidle2);
+        }
+
+        await page.WaitForFunctionAsync("() => typeof localStorage !== 'undefined'");
+        var wanted = JsonSerializer.Serialize(token);
+        var current = await page.EvaluateExpressionAsync<string>("localStorage.getItem('token')");
+        if (current == wanted)
+        {
+            logger.Info("cdp", "profile already carries the token, injection skipped");
+            return;
+        }
+
+        await page.EvaluateFunctionAsync("(t) => localStorage.setItem('token', t)", wanted);
+        logger.Info("cdp", "token written to localStorage, navigating to app");
+        await page.GoToAsync("https://discord.com/channels/@me", WaitUntilNavigation.Networkidle2);
+    }
+
+    private async Task WaitForDebugPortAsync(int debugPort, CancellationToken token)
+    {
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        while (DateTime.UtcNow < deadline)
+        {
+            token.ThrowIfCancellationRequested();
+            try
+            {
+                var response = await client.GetAsync($"http://127.0.0.1:{debugPort}/json/version");
+                if (response.IsSuccessStatusCode)
+                {
+                    return;
+                }
+            }
+            catch (HttpRequestException)
+            {
+            }
+            catch (TaskCanceledException)
+            {
+            }
+
+            await Task.Delay(250, token);
+        }
+
+        throw new TimeoutException($"chrome debug port {debugPort} did not open in 20s");
+    }
+}

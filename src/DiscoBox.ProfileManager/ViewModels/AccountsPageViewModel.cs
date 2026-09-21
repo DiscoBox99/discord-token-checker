@@ -264,6 +264,7 @@ public partial class AccountsPageViewModel : ObservableObject
             rows.Add(new AccountRowViewModel(model));
         }
 
+        AppServices.OpenAccount.SessionClosed += OnSessionClosed;
         RefreshFilters();
         ApplyFilters();
     }
@@ -512,39 +513,49 @@ public partial class AccountsPageViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void OpenAccount()
-    {
-        if (SelectedAccount is null)
-        {
-            FooterMessage = "Select an account to open";
-            return;
-        }
-
-        OpenAccountFor(SelectedAccount);
-    }
+    private Task OpenAccountAsync() =>
+        SelectedAccount is null ? Task.CompletedTask : OpenAccountFor(SelectedAccount);
 
     [RelayCommand]
-    private void OpenAccountOne(AccountRowViewModel row) => OpenAccountFor(row);
+    private Task OpenAccountOneAsync(AccountRowViewModel row) => OpenAccountFor(row);
 
-    private string? openSession;
+    private readonly Dictionary<string, Core.Proxy.ResolvedProxy> openProxies = new();
 
-    public void OpenAccountFor(AccountRowViewModel row)
+    public async Task OpenAccountFor(AccountRowViewModel row)
     {
-        if (openSession == row.Username)
+        var service = AppServices.OpenAccount;
+        if (service.CurrentAccountId == row.Model.Id)
         {
-            openSession = null;
-            FooterMessage = $"Chrome session for {row.Username} closed";
+            await service.CloseAsync();
+            FooterMessage = $"Chrome session for {row.Username} is closing";
             return;
         }
 
-        if (openSession is not null)
+        var proxy = AppServices.Resolver.Resolve(row.Model);
+        var (ok, message) = await service.OpenAsync(row.Model, proxy, CancellationToken.None);
+        if (ok && proxy is not null)
         {
-            FooterMessage = $"Close the open session ({openSession}) first: one Chrome session at a time";
-            return;
+            openProxies[row.Model.Id] = proxy;
+        }
+        else if (proxy is not null)
+        {
+            AppServices.Resolver.Release(proxy);
         }
 
-        openSession = row.Username;
-        FooterMessage = $"Chrome session opened for {row.Username} (real launch in step 19)";
+        FooterMessage = message;
+    }
+
+    private void OnSessionClosed(string accountId)
+    {
+        System.Windows.Application.Current?.Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (openProxies.Remove(accountId, out var proxy))
+            {
+                AppServices.Resolver.Release(proxy);
+            }
+
+            FooterMessage = "Chrome session closed, profile packed";
+        }));
     }
 
     [RelayCommand]
