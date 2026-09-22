@@ -23,26 +23,56 @@ public class DiscordAuthInjector
             DefaultViewport = null,
         });
 
-        var page = (await browser.PagesAsync())
-            .FirstOrDefault(p => p.Url.StartsWith("https://discord.com", StringComparison.Ordinal));
-        if (page is null)
-        {
-            page = await browser.NewPageAsync();
-            await page.GoToAsync("https://discord.com/login", WaitUntilNavigation.Networkidle2);
-        }
+        var page = await FindDiscordPageAsync(browser, token2);
+        var extras = (await browser.PagesAsync()).Where(p => p != page).ToList();
 
         await page.WaitForFunctionAsync("() => typeof localStorage !== 'undefined'");
         var wanted = JsonSerializer.Serialize(token);
         var current = await page.EvaluateExpressionAsync<string>("localStorage.getItem('token')");
-        if (current == wanted)
+        if (current != wanted)
+        {
+            await page.EvaluateFunctionAsync("(t) => localStorage.setItem('token', t)", wanted);
+            logger.Info("cdp", "token written to localStorage, reloading into app");
+            await page.GoToAsync("https://discord.com/channels/@me", WaitUntilNavigation.DOMContentLoaded);
+        }
+        else
         {
             logger.Info("cdp", "profile already carries the token, injection skipped");
-            return;
         }
 
-        await page.EvaluateFunctionAsync("(t) => localStorage.setItem('token', t)", wanted);
-        logger.Info("cdp", "token written to localStorage, navigating to app");
-        await page.GoToAsync("https://discord.com/channels/@me", WaitUntilNavigation.Networkidle2);
+        await page.BringToFrontAsync();
+        foreach (var extra in extras)
+        {
+            try
+            {
+                await extra.CloseAsync();
+            }
+            catch (Exception exception)
+            {
+                logger.Debug("cdp", $"stray tab close: {exception.Message}");
+            }
+        }
+    }
+
+    private static async Task<IPage> FindDiscordPageAsync(IBrowser browser, CancellationToken token)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (DateTime.UtcNow < deadline)
+        {
+            token.ThrowIfCancellationRequested();
+            var page = (await browser.PagesAsync())
+                .FirstOrDefault(p => p.Url.StartsWith("https://discord.com", StringComparison.Ordinal));
+            if (page is not null)
+            {
+                return page;
+            }
+
+            await Task.Delay(300, token);
+        }
+
+        var created = await browser.NewPageAsync();
+        await created.GoToAsync("https://discord.com/login", WaitUntilNavigation.DOMContentLoaded);
+        return created;
     }
 
     private async Task WaitForDebugPortAsync(int debugPort, CancellationToken token)
