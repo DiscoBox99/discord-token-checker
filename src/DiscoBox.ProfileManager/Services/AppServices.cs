@@ -71,7 +71,14 @@ public static class AppServices
             new Core.Chrome.DiscordAuthInjector(Logger),
             Logger,
             () => Settings.ChromePath,
-            () => Settings.GostPath);
+            () => Settings.GostPath,
+            (account, newToken) =>
+            {
+                account.Token = newToken;
+                Masker.Register(newToken);
+                PersistAccounts();
+                Logger.Info("storage", $"rotated token stored for {account.Username}");
+            });
 
         Accounts.Clear();
         Accounts.AddRange(AccountStore.Load());

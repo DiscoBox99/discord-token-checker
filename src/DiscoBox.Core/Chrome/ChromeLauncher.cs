@@ -1,12 +1,15 @@
 using System.Diagnostics;
 using System.Management;
 using DiscoBox.Core.Logging;
+using DiscoBox.Core.Models;
 
 namespace DiscoBox.Core.Chrome;
 
 public sealed class ChromeSession
 {
     public required string AccountId { get; init; }
+
+    public Account Account { get; set; } = null!;
 
     public required Process Process { get; init; }
 
@@ -15,6 +18,8 @@ public sealed class ChromeSession
     public required int DebugPort { get; init; }
 
     public GostBridge? Bridge { get; init; }
+
+    public CdpHandle? Cdp { get; set; }
 }
 
 public class ChromeLauncher

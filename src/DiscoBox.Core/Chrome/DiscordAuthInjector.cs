@@ -4,6 +4,13 @@ using PuppeteerSharp;
 
 namespace DiscoBox.Core.Chrome;
 
+public class CdpHandle
+{
+    public required IBrowser Browser { get; init; }
+
+    public required IPage Page { get; init; }
+}
+
 public class DiscordAuthInjector
 {
     private readonly FileLogger logger;
@@ -13,7 +20,7 @@ public class DiscordAuthInjector
         this.logger = logger;
     }
 
-    public async Task InjectAsync(int debugPort, string token, CancellationToken token2 = default)
+    public async Task<CdpHandle> InjectAsync(int debugPort, string token, CancellationToken token2 = default)
     {
         await WaitForDebugPortAsync(debugPort, token2);
 
@@ -51,6 +58,26 @@ public class DiscordAuthInjector
             {
                 logger.Debug("cdp", $"stray tab close: {exception.Message}");
             }
+        }
+
+        return new CdpHandle { Browser = browser, Page = page };
+    }
+
+    public static async Task<string?> ReadStoredTokenAsync(IPage page)
+    {
+        var raw = await page.EvaluateExpressionAsync<string>("localStorage.getItem('token')");
+        if (string.IsNullOrEmpty(raw))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<string>(raw);
+        }
+        catch (JsonException)
+        {
+            return raw;
         }
     }
 

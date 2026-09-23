@@ -1,3 +1,4 @@
+using System.Text.Json;
 using DiscoBox.Core.Logging;
 using DiscoBox.Core.Models;
 using DiscoBox.Core.Proxy;
@@ -13,10 +14,12 @@ public class OpenAccountService
     private readonly FileLogger logger;
     private readonly Func<string> chromePathProvider;
     private readonly Func<string> gostPathProvider;
+    private readonly Action<Account, string>? onTokenRotated;
     private ChromeSession? current;
 
     public OpenAccountService(ProfileStore profiles, ChromeLauncher launcher, DiscordAuthInjector injector,
-        FileLogger logger, Func<string> chromePathProvider, Func<string> gostPathProvider)
+        FileLogger logger, Func<string> chromePathProvider, Func<string> gostPathProvider,
+        Action<Account, string>? onTokenRotated = null)
     {
         this.profiles = profiles;
         this.launcher = launcher;
@@ -24,6 +27,7 @@ public class OpenAccountService
         this.logger = logger;
         this.chromePathProvider = chromePathProvider;
         this.gostPathProvider = gostPathProvider;
+        this.onTokenRotated = onTokenRotated;
     }
 
     public string? CurrentAccountId
@@ -48,7 +52,7 @@ public class OpenAccountService
             {
                 return current.AccountId == account.Id
                     ? (true, $"Session for {account.Username} is already open")
-                    : (false, $"Close the open session first (one Chrome session at a time)");
+                    : (false, "Close the open session first (one Chrome session at a time)");
             }
         }
 
@@ -84,19 +88,21 @@ public class OpenAccountService
                 }
             }
 
-            var session = launcher.Launch(chromePath, account.Id, workDir, proxyServer);
-            session = new ChromeSession
+            var launched = launcher.Launch(chromePath, account.Id, workDir, proxyServer,
+                "https://discord.com/channels/@me");
+            var session = new ChromeSession
             {
-                AccountId = session.AccountId,
-                Process = session.Process,
-                WorkDir = session.WorkDir,
-                DebugPort = session.DebugPort,
+                AccountId = account.Id,
+                Account = account,
+                Process = launched.Process,
+                WorkDir = launched.WorkDir,
+                DebugPort = launched.DebugPort,
                 Bridge = bridge,
             };
 
             try
             {
-                await injector.InjectAsync(session.DebugPort, account.Token, token);
+                session.Cdp = await injector.InjectAsync(session.DebugPort, account.Token, token);
             }
             catch (Exception exception)
             {
@@ -109,6 +115,8 @@ public class OpenAccountService
             }
 
             _ = Task.Run(() => MonitorExitAsync(session));
+            _ = Task.Run(() => TokenWatchAsync(session));
+            _ = Task.Run(() => UpdaterSweepAsync(session));
             logger.Info("chrome", $"session opened for account {account.Username}");
             return (true, $"Chrome session opened for {account.Username}");
         }
@@ -119,7 +127,7 @@ public class OpenAccountService
         }
     }
 
-    public Task CloseAsync()
+    public async Task CloseAsync()
     {
         ChromeSession? session;
         lock (gate)
@@ -129,9 +137,10 @@ public class OpenAccountService
 
         if (session is null)
         {
-            return Task.CompletedTask;
+            return;
         }
 
+        await HarvestTokenAsync(session);
         try
         {
             if (!session.Process.HasExited)
@@ -143,8 +152,46 @@ public class OpenAccountService
         {
             logger.Warn("chrome", $"session kill issue: {exception.Message}");
         }
+    }
 
-        return Task.CompletedTask;
+    private async Task TokenWatchAsync(ChromeSession session)
+    {
+        while (!session.Process.HasExited)
+        {
+            await Task.Delay(20000);
+            await HarvestTokenAsync(session);
+        }
+    }
+
+    private async Task HarvestTokenAsync(ChromeSession session)
+    {
+        if (session.Cdp is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var stored = await DiscordAuthInjector.ReadStoredTokenAsync(session.Cdp.Page);
+            if (stored is not null && stored != session.Account.Token)
+            {
+                logger.Info("chrome", $"token rotated by discord for account {session.Account.Username}, storage updated");
+                onTokenRotated?.Invoke(session.Account, stored);
+            }
+        }
+        catch (Exception exception)
+        {
+            logger.Debug("chrome", $"token watch read failed: {exception.Message}");
+        }
+    }
+
+    private async Task UpdaterSweepAsync(ChromeSession session)
+    {
+        while (!session.Process.HasExited)
+        {
+            await Task.Delay(15000);
+            launcher.KillUpdaters();
+        }
     }
 
     private async Task MonitorExitAsync(ChromeSession session)

@@ -112,6 +112,10 @@
                             <StackPanel Grid.Column="0">
                                 <TextBlock Text="Token" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,0,0,4"/>
                                 <TextBox Text="{Binding Token, UpdateSourceTrigger=PropertyChanged}" FontFamily="{StaticResource Font.Mono}" FontSize="12"/>
+                                <TextBlock Text="Email" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,10,0,4"/>
+                                <TextBox Text="{Binding Email, UpdateSourceTrigger=PropertyChanged}"/>
+                                <TextBlock Text="Password" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,10,0,4"/>
+                                <PasswordBox x:Name="EditPasswordBox" PasswordChanged="EditPasswordBox_PasswordChanged"/>
                                 <TextBlock Text="Group" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,10,0,4"/>
                                 <ComboBox ItemsSource="{Binding Groups}" SelectedItem="{Binding Group}"/>
                                 <TextBlock Text="Notes" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,10,0,4"/>
