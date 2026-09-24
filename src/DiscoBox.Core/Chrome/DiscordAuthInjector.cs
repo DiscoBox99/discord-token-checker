@@ -8,7 +8,7 @@ public class CdpHandle
 {
     public required IBrowser Browser { get; init; }
 
-    public required IPage Page { get; init; }
+    public IPage Page { get; set; } = null!;
 }
 
 public class DiscordAuthInjector

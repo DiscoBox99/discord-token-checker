@@ -158,7 +158,7 @@ public class OpenAccountService
     {
         while (!session.Process.HasExited)
         {
-            await Task.Delay(20000);
+            await Task.Delay(5000);
             await HarvestTokenAsync(session);
         }
     }
@@ -167,12 +167,33 @@ public class OpenAccountService
     {
         if (session.Cdp is null)
         {
-            return;
+            try
+            {
+                var browser = await PuppeteerSharp.Puppeteer.ConnectAsync(new PuppeteerSharp.ConnectOptions
+                {
+                    BrowserURL = $"http://127.0.0.1:{session.DebugPort}",
+                    DefaultViewport = null,
+                });
+                session.Cdp = new CdpHandle { Browser = browser };
+                logger.Info("chrome", "token watch reconnected to chrome debug port");
+            }
+            catch (Exception exception)
+            {
+                logger.Debug("chrome", $"token watch connect failed: {exception.Message}");
+                return;
+            }
         }
 
         try
         {
-            var stored = await DiscordAuthInjector.ReadStoredTokenAsync(session.Cdp.Page);
+            var page = await LiveDiscordPageAsync(session);
+            if (page is null)
+            {
+                return;
+            }
+
+            session.Cdp.Page = page;
+            var stored = await DiscordAuthInjector.ReadStoredTokenAsync(page);
             if (stored is not null && stored != session.Account.Token)
             {
                 logger.Info("chrome", $"token rotated by discord for account {session.Account.Username}, storage updated");
@@ -185,11 +206,25 @@ public class OpenAccountService
         }
     }
 
+    private static async Task<PuppeteerSharp.IPage?> LiveDiscordPageAsync(ChromeSession session)
+    {
+        var current = session.Cdp!.Page;
+        if (current is not null && !current.IsClosed &&
+            current.Url.StartsWith("https://discord.com", StringComparison.Ordinal))
+        {
+            return current;
+        }
+
+        var pages = await session.Cdp.Browser.PagesAsync();
+        return pages.FirstOrDefault(p => !p.IsClosed &&
+                                         p.Url.StartsWith("https://discord.com", StringComparison.Ordinal));
+    }
+
     private async Task UpdaterSweepAsync(ChromeSession session)
     {
         while (!session.Process.HasExited)
         {
-            await Task.Delay(15000);
+            await Task.Delay(5000);
             launcher.KillUpdaters();
         }
     }
