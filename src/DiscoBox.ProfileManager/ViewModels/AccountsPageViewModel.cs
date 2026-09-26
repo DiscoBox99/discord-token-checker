@@ -84,7 +84,7 @@ public partial class AccountRowViewModel : ObservableObject
         if (Model.ProxyMode == ProxyMode.Manual && !string.IsNullOrWhiteSpace(Model.ProxyUrl))
         {
             ProxyFull = Model.ProxyUrl!;
-            ProxyLabel = AccountsPageViewModel.SchemeOf(Model.ProxyUrl!);
+            ProxyLabel = "manual";
         }
         else
         {
@@ -272,18 +272,6 @@ public partial class AccountsPageViewModel : ObservableObject
     public static string MaskToken(string token) =>
         token.Length <= 12 ? token : $"{token[..6]}…{token[^4..]}";
 
-    public static string SchemeOf(string url)
-    {
-        try
-        {
-            return Core.Net.ProxyEndpoint.Parse(url).Scheme;
-        }
-        catch (FormatException)
-        {
-            return "manual";
-        }
-    }
-
     public void RefreshView()
     {
         foreach (var row in rows)
@@ -463,14 +451,21 @@ public partial class AccountsPageViewModel : ObservableObject
         {
             Owner = System.Windows.Application.Current?.MainWindow,
         };
-        if (dialog.ShowDialog() != true || dialog.ProxyUrl.Trim().Length == 0)
+        if (dialog.ShowDialog() != true)
         {
+            return;
+        }
+
+        var urls = dialog.ProxyUrls;
+        if (urls.Count != 1)
+        {
+            FooterMessage = "Put exactly one proxy line to assign it to accounts";
             return;
         }
 
         try
         {
-            Core.Net.ProxyEndpoint.Parse(dialog.ProxyUrl.Trim());
+            Core.Net.ProxyEndpoint.Parse(urls[0]);
         }
         catch (FormatException exception)
         {
@@ -481,8 +476,8 @@ public partial class AccountsPageViewModel : ObservableObject
         foreach (var row in targets)
         {
             row.Model.ProxyMode = ProxyMode.Manual;
-            row.Model.ProxyUrl = dialog.ProxyUrl.Trim();
-            AppServices.Masker.Register(Core.Net.ProxyEndpoint.Parse(dialog.ProxyUrl.Trim()).Password);
+            row.Model.ProxyUrl = urls[0];
+            AppServices.Masker.Register(Core.Net.ProxyEndpoint.Parse(urls[0]).Password);
         }
 
         AppServices.PersistAccounts();

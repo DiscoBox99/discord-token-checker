@@ -22,7 +22,7 @@ public class ProxyPool
             lines = store.Load();
             foreach (var line in lines.Where(l => l.Status == ProxyStatus.InUse))
             {
-                line.Status = ProxyStatus.Free;
+                line.Status = ProxyStatus.Valid;
             }
         }
     }
@@ -74,7 +74,7 @@ public class ProxyPool
     {
         lock (gate)
         {
-            var line = lines.FirstOrDefault(l => l.Status == ProxyStatus.Free);
+            var line = lines.FirstOrDefault(l => l.Status == ProxyStatus.Valid);
             if (line is null)
             {
                 return null;
@@ -92,7 +92,7 @@ public class ProxyPool
             var line = lines.FirstOrDefault(l => l.Id == id);
             if (line is { Status: ProxyStatus.InUse })
             {
-                line.Status = ProxyStatus.Free;
+                line.Status = ProxyStatus.Valid;
             }
         }
     }

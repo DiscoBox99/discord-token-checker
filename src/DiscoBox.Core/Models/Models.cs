@@ -19,7 +19,7 @@ public enum ProxyMode
 
 public enum ProxyStatus
 {
-    Free,
+    Valid,
     InUse,
     Dead,
 }
@@ -86,7 +86,7 @@ public class ProxyLine
 
     public string? Country { get; set; }
 
-    public ProxyStatus Status { get; set; } = ProxyStatus.Free;
+    public ProxyStatus Status { get; set; } = ProxyStatus.Valid;
 
     public DateTime? LastCheck { get; set; }
 

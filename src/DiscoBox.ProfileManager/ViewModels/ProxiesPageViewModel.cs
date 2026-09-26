@@ -40,8 +40,17 @@ public partial class ProxyRowViewModel : ObservableObject
     {
         Endpoint = MaskedUrl(Model.Url);
         Country = string.IsNullOrWhiteSpace(Model.Country) ? "manual" : Model.Country;
-        Status = Model.Status.ToString().ToLowerInvariant();
-        StatusText = Model.Status.ToString();
+        Status = Model.Status switch
+        {
+            ProxyStatus.InUse => "bound",
+            _ => Model.Status.ToString().ToLowerInvariant(),
+        };
+        StatusText = Model.Status switch
+        {
+            ProxyStatus.Valid => "Valid",
+            ProxyStatus.InUse => "In use",
+            _ => "Dead",
+        };
         ExitIp = Model.ExitIp ?? "";
         LastCheck = TimeAgo.Text(Model.LastCheck);
     }
@@ -86,7 +95,7 @@ public partial class ProxiesPageViewModel : ObservableObject
     public List<ProxyRowViewModel> SelectedRows { get; } = new();
 
     public IReadOnlyList<string> StatusFilters { get; } =
-        new[] { "Any status", "Free", "Dead" };
+        new[] { "Any status", "Valid", "In use", "Dead" };
 
     [ObservableProperty]
     private string statusFilter = "Any status";
@@ -109,7 +118,7 @@ public partial class ProxiesPageViewModel : ObservableObject
 
     public string SummaryText => HasSelection
         ? $"{SelectedRows.Count} selected of {rows.Count}"
-        : $"{rows.Count} lines • {Count(ProxyStatus.Free)} free • {Count(ProxyStatus.Dead)} dead";
+        : $"{rows.Count} lines • {Count(ProxyStatus.Valid)} valid • {Count(ProxyStatus.Dead)} dead";
 
     public ProxiesPageViewModel()
     {
@@ -146,23 +155,37 @@ public partial class ProxiesPageViewModel : ObservableObject
         {
             Owner = System.Windows.Application.Current?.MainWindow,
         };
-        if (dialog.ShowDialog() != true || dialog.ProxyUrl.Trim().Length == 0)
+        if (dialog.ShowDialog() != true || dialog.ProxyUrls.Count == 0)
         {
             return;
         }
 
-        try
+        var added = 0;
+        var bad = 0;
+        foreach (var url in dialog.ProxyUrls)
         {
-            var line = AppServices.Pool.Add(dialog.ProxyUrl.Trim());
-            AppServices.Masker.Register(ProxyEndpoint.Parse(line.Url).Password);
+            try
+            {
+                var line = AppServices.Pool.Add(url);
+                AppServices.Masker.Register(ProxyEndpoint.Parse(line.Url).Password);
+                added++;
+            }
+            catch (FormatException)
+            {
+                bad++;
+            }
+        }
+
+        rows.Clear();
+        foreach (var line in AppServices.Pool.Snapshot())
+        {
             rows.Add(new ProxyRowViewModel(line));
-            ApplyFilters();
-            FooterMessage = "Proxy added to pool";
         }
-        catch (FormatException exception)
-        {
-            FooterMessage = $"Bad proxy url: {exception.Message}";
-        }
+
+        ApplyFilters();
+        FooterMessage = bad > 0
+            ? $"Added {added} proxies, {bad} invalid lines skipped"
+            : $"Added {added} proxies";
     }
 
     [RelayCommand]
@@ -199,7 +222,7 @@ public partial class ProxiesPageViewModel : ObservableObject
                 row.Model.ExitIp = check.ExitIp;
                 if (row.Model.Status == ProxyStatus.Dead)
                 {
-                    row.Model.Status = ProxyStatus.Free;
+                    row.Model.Status = ProxyStatus.Valid;
                 }
             }
             else if (!check.Transient)

@@ -26,6 +26,8 @@
                 <ComboBox ItemsSource="{Binding StatusFilters}" SelectedItem="{Binding StatusFilter}" Width="120"/>
                 <Button Style="{StaticResource GhostButton}" Content="Clear" Margin="8,0,0,0"
                         Click="ClearFilters_Click" ToolTip="Reset search and filter"/>
+                <Button Style="{StaticResource GhostButton}" Content="Select shown" Margin="8,0,0,0"
+                        Click="SelectShown_Click" ToolTip="Select every visible proxy line"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button Style="{StaticResource PrimaryButton}" Content="Add proxy" Command="{Binding AddProxyCommand}"/>

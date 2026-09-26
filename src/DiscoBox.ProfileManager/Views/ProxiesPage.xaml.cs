@@ -79,4 +79,27 @@ public partial class ProxiesPage : UserControl
             vm.StatusFilter = "Any status";
         }
     }
+
+    private void SelectShown_Click(object sender, RoutedEventArgs e)
+    {
+        syncing = true;
+        try
+        {
+            foreach (var list in sectionLists.Values)
+            {
+                list.SelectAll();
+            }
+        }
+        finally
+        {
+            syncing = false;
+        }
+
+        if (DataContext is ProxiesPageViewModel vm)
+        {
+            vm.SetSelection(sectionLists.Values
+                .SelectMany(list => list.SelectedItems.OfType<ProxyRowViewModel>())
+                .ToList());
+        }
+    }
 }

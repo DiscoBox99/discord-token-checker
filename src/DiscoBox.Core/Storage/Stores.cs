@@ -64,7 +64,9 @@ public class JobStore : IJobStore
 
     public List<Job> Load() => JsonStore.Load(DataPaths.Jobs(dataDir), new List<Job>());
 
-    public void Save(IReadOnlyCollection<Job> jobs) => JsonStore.Save(DataPaths.Jobs(dataDir), jobs);
+    public void Save(IReadOnlyCollection<Job> jobs) =>
+        JsonStore.Save(DataPaths.Jobs(dataDir),
+            jobs.OrderByDescending(job => job.CreatedAt).Take(20).ToList());
 
     public void AppendEvents(string jobId, IReadOnlyCollection<JobEvent> events)
     {
@@ -75,10 +77,18 @@ public class JobStore : IJobStore
 
         Directory.CreateDirectory(DataPaths.Logs(dataDir));
         var path = Path.Combine(DataPaths.Logs(dataDir), $"job-{jobId}.jsonl");
-        using var writer = File.AppendText(path);
-        foreach (var evt in events)
+        using (var writer = File.AppendText(path))
         {
-            writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(evt));
+            foreach (var evt in events)
+            {
+                writer.WriteLine(System.Text.Json.JsonSerializer.Serialize(evt));
+            }
+        }
+
+        var lines = File.ReadAllLines(path);
+        if (lines.Length > 20)
+        {
+            File.WriteAllLines(path, lines[^20..]);
         }
     }
 

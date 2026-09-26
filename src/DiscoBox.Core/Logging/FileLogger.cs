@@ -38,6 +38,27 @@ public class FileLogger
     public void Error(string source, string message, Exception exception) =>
         Write(LogLevel.Error, source, $"{message}: {exception}");
 
+    private void PruneOldLogs()
+    {
+        try
+        {
+            var old = Directory.GetFiles(logDir, "app-*.log")
+                .OrderByDescending(path => path)
+                .Skip(20)
+                .ToList();
+            foreach (var path in old)
+            {
+                File.Delete(path);
+            }
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
     private void Write(LogLevel level, string source, string message)
     {
         if (level < minimum)
@@ -55,6 +76,7 @@ public class FileLogger
                 if (day != currentDay)
                 {
                     currentDay = day;
+                    PruneOldLogs();
                 }
 
                 File.AppendAllText(Path.Combine(logDir, $"app-{day}.log"), line + Environment.NewLine);
