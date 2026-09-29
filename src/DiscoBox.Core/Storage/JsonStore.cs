@@ -29,7 +29,6 @@ public static class JsonStore
     private static readonly JsonSerializerOptions Options = new()
     {
         WriteIndented = true,
-        Converters = { new JsonStringEnumConverter() },
     };
 
     public static T Load<T>(string path, T fallback) where T : class

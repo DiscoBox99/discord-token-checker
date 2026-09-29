@@ -146,7 +146,7 @@
 
         <Grid Grid.Row="4" Margin="0,8,0,0">
             <TextBlock Text="{Binding FooterMessage}" Style="{StaticResource Text.Muted}" VerticalAlignment="Center"/>
-            <TextBlock Text="Bound lines are handed out to accounts; free lines feed random assignment."
+            <TextBlock Text="Valid lines are handed out to random-mode accounts while a task runs."
                        Style="{StaticResource Text.Muted}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
         </Grid>
     </Grid>
