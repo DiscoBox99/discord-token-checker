@@ -120,7 +120,7 @@
                                 <ComboBox ItemsSource="{Binding Groups}" SelectedItem="{Binding Group}"/>
                                 <TextBlock Text="Notes" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,10,0,4"/>
                                 <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="64"
-                                         VerticalScrollBarVisibility="Auto"/>
+                                         VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
                             </StackPanel>
                             <StackPanel Grid.Column="2">
                                 <TextBlock Text="Tags (comma separated)" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,0,0,4"/>

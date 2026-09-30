@@ -29,7 +29,7 @@
                        Style="{StaticResource Text.Muted}" Margin="0,0,0,4"/>
             <TextBox x:Name="UrlBox" FontFamily="{StaticResource Font.Mono}" FontSize="12"
                      AcceptsReturn="True" Height="140" VerticalScrollBarVisibility="Auto"
-                     TextWrapping="NoWrap"/>
+                     VerticalContentAlignment="Top" TextWrapping="NoWrap"/>
         </StackPanel>
 
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
