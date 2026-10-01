@@ -11,8 +11,8 @@
     <Setter Property="BorderBrush" Value="{StaticResource Brush.Hairline}"/>
     <Setter Property="CaretBrush" Value="{StaticResource Brush.Text.Primary}"/>
     <Setter Property="SelectionBrush" Value="{StaticResource Brush.Accent}"/>
-    <Setter Property="Padding" Value="8,6"/>
-    <Setter Property="MinHeight" Value="34"/>
+    <Setter Property="Padding" Value="8,4"/>
+    <Setter Property="Height" Value="34"/>
     <Setter Property="FontSize" Value="{StaticResource Size.Body}"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
     <Setter Property="SnapsToDevicePixels" Value="True"/>
@@ -51,8 +51,8 @@
     <Setter Property="BorderBrush" Value="{StaticResource Brush.Hairline}"/>
     <Setter Property="CaretBrush" Value="{StaticResource Brush.Text.Primary}"/>
     <Setter Property="SelectionBrush" Value="{StaticResource Brush.Accent}"/>
-    <Setter Property="Padding" Value="8,6"/>
-    <Setter Property="MinHeight" Value="34"/>
+    <Setter Property="Padding" Value="8,4"/>
+    <Setter Property="Height" Value="34"/>
     <Setter Property="FontSize" Value="{StaticResource Size.Body}"/>
     <Setter Property="VerticalContentAlignment" Value="Center"/>
     <Setter Property="SnapsToDevicePixels" Value="True"/>
@@ -85,8 +85,8 @@
   <Style TargetType="ComboBox">
     <Setter Property="Background" Value="{StaticResource Brush.Input}"/>
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}"/>
-    <Setter Property="Padding" Value="8,6"/>
-    <Setter Property="MinHeight" Value="34"/>
+    <Setter Property="Padding" Value="8,4"/>
+    <Setter Property="Height" Value="34"/>
     <Setter Property="FontSize" Value="{StaticResource Size.Body}"/>
     <Setter Property="SnapsToDevicePixels" Value="True"/>
     <Setter Property="Template">
@@ -154,7 +154,7 @@
 
   <Style TargetType="ComboBoxItem">
     <Setter Property="Foreground" Value="{StaticResource Brush.Text.Primary}"/>
-    <Setter Property="Padding" Value="8,6"/>
+    <Setter Property="Padding" Value="8,4"/>
     <Setter Property="FontSize" Value="{StaticResource Size.Body}"/>
     <Setter Property="Cursor" Value="Hand"/>
     <Setter Property="Template">
