@@ -81,8 +81,13 @@ public class FileLogger
 
                 File.AppendAllText(Path.Combine(logDir, $"app-{day}.log"), line + Environment.NewLine);
             }
-            catch
+            catch (IOException)
             {
+                // disk full or file locked by a reader, dropping the line is better than crashing the app
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // same story, nothing sensible to do from inside the logger
             }
         }
     }

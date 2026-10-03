@@ -109,6 +109,7 @@ public class DiscordClient
             case 403:
                 return new CheckResult { Status = AccountStatus.Locked, StatusCode = statusCode, Elapsed = elapsed };
             case 429:
+                // TODO read retry_after from the body and sleep exactly that instead of guessing later
                 return new CheckResult
                 {
                     Status = AccountStatus.RateLimited,

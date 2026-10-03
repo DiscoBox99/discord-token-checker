@@ -5,6 +5,7 @@ namespace DiscoBox.Core.Net;
 
 public static class Socks5
 {
+    // TODO socks4a support if some provider ever shows up with it
     public static async Task<NetworkStream> ConnectAsync(
         string proxyHost, int proxyPort, string targetHost, int targetPort,
         string? user, string? password, CancellationToken token)

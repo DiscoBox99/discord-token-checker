@@ -157,7 +157,7 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <TextBlock Text="Full per-account log file lands with real storage (step 8)."
+                        <TextBlock Text="Only the last 20 events per account are kept."
                                    Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,8,0,0"/>
                     </StackPanel>
                 </TabItem>

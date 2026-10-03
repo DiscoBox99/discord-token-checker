@@ -48,6 +48,7 @@ public class OpenAccountService
     {
         lock (gate)
         {
+            // TODO second session becomes possible once profiles stop being single-writer zips
             if (current is not null)
             {
                 return current.AccountId == account.Id

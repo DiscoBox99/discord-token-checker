@@ -8,6 +8,7 @@ namespace DiscoBox.ProfileManager.Services;
 
 public static class AppServices
 {
+    // TODO proper di container once services grow past this singleton bag
     public static string DataDir { get; private set; } = "";
 
     public static SecretMasker Masker { get; private set; } = new();

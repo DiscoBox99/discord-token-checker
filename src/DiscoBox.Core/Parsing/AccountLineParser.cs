@@ -105,6 +105,7 @@ public static class AccountLineParser
         }
         else
         {
+            // FIXME bare host:port detection can misfire on password:12345 shapes, rare in real lists
             var bare = BareProxyFinder.Match(rest);
             if (bare.Success)
             {

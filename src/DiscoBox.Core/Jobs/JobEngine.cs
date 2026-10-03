@@ -59,6 +59,7 @@ public class JobEngine
 
     public void LoadExisting()
     {
+        // TODO resume queued jobs after restart instead of marking them cancelled
         var existing = store.Load();
         lock (gate)
         {

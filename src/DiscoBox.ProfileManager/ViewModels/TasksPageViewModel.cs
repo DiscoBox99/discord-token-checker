@@ -139,6 +139,7 @@ public partial class TasksPageViewModel : ObservableObject
 
     public TasksPageViewModel()
     {
+        // HACK: polling timer for the trace because engine workers write events from background threads
         foreach (var job in AppServices.Engine.Jobs)
         {
             Jobs.Add(new JobViewModel(job));

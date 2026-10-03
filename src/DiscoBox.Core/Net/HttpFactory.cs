@@ -7,6 +7,7 @@ public static class HttpFactory
 {
     public static HttpClient Create(ProxyEndpoint? proxy, int timeoutSeconds = 20)
     {
+        // tried HttpClientHandler first, no socks5 support there, keeping SocketsHttpHandler
         var handler = new SocketsHttpHandler
         {
             ConnectTimeout = TimeSpan.FromSeconds(timeoutSeconds),

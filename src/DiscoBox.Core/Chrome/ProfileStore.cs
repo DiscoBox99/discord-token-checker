@@ -52,6 +52,7 @@ public class ProfileStore
 
     public void ZipFrom(string accountId, string sourceDir)
     {
+        // tried incremental repack via ZipArchive updates, slower and left stale entries, full create wins
         Prune(sourceDir);
         var zip = ZipPath(accountId);
         if (File.Exists(zip))

@@ -19,6 +19,7 @@ public class ProxyCheckResult
 
 public static class EchoChecker
 {
+    // HACK: ipinfo rate-limits shared exit ips hard, hence three services in a row
     private static readonly (string Url, string Name)[] Services =
     {
         ("https://ipinfo.io/json", "ipinfo.io"),

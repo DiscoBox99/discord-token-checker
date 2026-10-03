@@ -49,6 +49,7 @@ public sealed class GostBridge : IDisposable
 
     private async Task WaitListeningAsync(CancellationToken token)
     {
+        // HACK: probing the port beats parsing gost stdout, its log format moves between releases
         var deadline = DateTime.UtcNow.AddSeconds(10);
         while (DateTime.UtcNow < deadline)
         {
