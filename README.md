@@ -1,8 +1,8 @@
 # DiscoBox Profile Manager
 
 
-Windows desktop app for managing Discord accounts: import token lists,
-keep them grouped and tagged, check their status through the account
+Windows desktop app that works as a Discord account manager: import token
+lists, keep them grouped and tagged, check their status through the account
 proxy, and open any account in its own Chrome profile behind a proxy
 bridge.
 
@@ -35,8 +35,8 @@ Stack:
 
 ## Install
 
-Get the self-contained zip from the Releases page (link lands after the first
-publish), unpack, run DiscoBox.ProfileManager.exe.
+Get the self-contained zip from the [Releases page](https://github.com/d1sc0d3r/discord-token-checker/releases),
+unpack, run DiscoBox.ProfileManager.exe.
 
 Also you can build from source:
 

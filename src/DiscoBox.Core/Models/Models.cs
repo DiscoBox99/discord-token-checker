@@ -124,6 +124,8 @@ public class Job
 
     public string Action { get; set; } = "";
 
+    public Dictionary<string, string> Params { get; set; } = new();
+
     public JobStatus Status { get; set; } = JobStatus.Queued;
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
