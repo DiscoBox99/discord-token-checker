@@ -67,8 +67,6 @@ public class SendResult
 {
     public bool Ok { get; init; }
 
-    public bool CaptchaRequired { get; init; }
-
     public int? StatusCode { get; init; }
 
     public string? MessageId { get; init; }
@@ -88,8 +86,6 @@ public class JoinResult
 
     public bool AlreadyMember { get; init; }
 
-    public bool CaptchaRequired { get; init; }
-
     public int? StatusCode { get; init; }
 
     public string? GuildId { get; init; }
@@ -107,14 +103,7 @@ public class ChannelInfo
 
     public int Type { get; init; }
 
-    public long Permissions { get; init; }
-
     public bool IsText => Type == 0;
-
-    // VIEW_CHANNEL (0x400) + SEND_MESSAGES (0x800)
-    public bool IsSendable => IsText &&
-                              (Permissions & 0x400) != 0 &&
-                              (Permissions & 0x800) != 0;
 }
 
 public class ChannelsResult
@@ -131,16 +120,6 @@ public class ChannelsResult
 public class DiscordClient
 {
     private const string Source = "discord";
-
-    // what the real web client sends with every request; without it the API
-    // treats calls as an outdated app (measured: invite joins get captcha-gated
-    // with "You need to update your app")
-    private static readonly string SuperProperties = Convert.ToBase64String(Encoding.UTF8.GetBytes(
-        "{\"os\":\"Windows\",\"browser\":\"Chrome\",\"device\":\"\",\"system_locale\":\"en-US\"," +
-        "\"browser_user_agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36\"," +
-        "\"browser_version\":\"126.0.0.0\",\"os_version\":\"10\",\"referrer\":\"\",\"referring_domain\":\"\"," +
-        "\"referrer_current\":\"\",\"referring_domain_current\":\"\",\"release_channel\":\"stable\"," +
-        "\"client_build_number\":352136,\"client_event_source\":null}"));
 
     private readonly FileLogger logger;
     private readonly string baseUrl;
@@ -344,12 +323,7 @@ public class DiscordClient
         request.Headers.TryAddWithoutValidation("User-Agent",
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36");
         request.Headers.TryAddWithoutValidation("Accept", "application/json");
-        request.Headers.TryAddWithoutValidation("X-Super-Properties", SuperProperties);
     }
-
-    private static bool HasCaptcha(string body) =>
-        body.Contains("captcha_sitekey", StringComparison.Ordinal) ||
-        body.Contains("captcha_key", StringComparison.Ordinal);
 
     private SendResult MapSend(int statusCode, string body, TimeSpan elapsed)
     {
@@ -423,16 +397,6 @@ public class DiscordClient
                     Elapsed = elapsed,
                 };
             default:
-                if (HasCaptcha(body))
-                {
-                    return new SendResult
-                    {
-                        StatusCode = statusCode,
-                        CaptchaRequired = true,
-                        Error = "captcha required",
-                        Elapsed = elapsed,
-                    };
-                }
                 return new SendResult
                 {
                     StatusCode = statusCode,
@@ -466,17 +430,6 @@ public class DiscordClient
                     Ok = true,
                     StatusCode = statusCode,
                     GuildId = guildId,
-                    Elapsed = elapsed,
-                };
-            case 400 when HasCaptcha(body):
-                // measured 2026-11-05: tokens of all three test accounts were
-                // invalidated right after a captcha-gated join attempt — never
-                // retry this, surface it and stop touching the account
-                return new JoinResult
-                {
-                    StatusCode = statusCode,
-                    CaptchaRequired = true,
-                    Error = "hcaptcha required to join (account may get locked, aborting)",
                     Elapsed = elapsed,
                 };
             case 400 when (BodyMessage(body) ?? "").Contains("already", StringComparison.OrdinalIgnoreCase):
@@ -518,26 +471,12 @@ public class DiscordClient
 
             foreach (var element in document.RootElement.EnumerateArray())
             {
-                long permissions = 0;
-                if (element.TryGetProperty("permissions", out var perms))
-                {
-                    if (perms.ValueKind == JsonValueKind.String)
-                    {
-                        long.TryParse(perms.GetString(), out permissions);
-                    }
-                    else if (perms.ValueKind == JsonValueKind.Number)
-                    {
-                        permissions = perms.GetInt64();
-                    }
-                }
-
                 channels.Add(new ChannelInfo
                 {
                     Id = element.TryGetProperty("id", out var id) ? id.GetString() ?? "" : "",
                     Name = element.TryGetProperty("name", out var name) ? name.GetString() ?? "" : "",
                     Type = element.TryGetProperty("type", out var type) &&
                            type.ValueKind == JsonValueKind.Number ? type.GetInt32() : -1,
-                    Permissions = permissions,
                 });
             }
         }

@@ -13,9 +13,6 @@ public class JobContext
 
     public ResolvedProxy? Proxy { get; init; }
 
-    public IReadOnlyDictionary<string, string> Params { get; init; } =
-        new Dictionary<string, string>();
-
     public required FileLogger Logger { get; init; }
 
     public required Action<string, string> Emit { get; init; }
@@ -80,8 +77,7 @@ public class JobEngine
         }
     }
 
-    public Job CreateJob(string name, string actionName, string selection, IReadOnlyList<Account> accounts,
-        IReadOnlyDictionary<string, string>? parameters = null)
+    public Job CreateJob(string name, string actionName, string selection, IReadOnlyList<Account> accounts)
     {
         if (!actions.ContainsKey(actionName))
         {
@@ -95,13 +91,6 @@ public class JobEngine
             Selection = selection,
             Status = JobStatus.Queued,
         };
-        if (parameters is not null)
-        {
-            foreach (var pair in parameters)
-            {
-                job.Params[pair.Key] = pair.Value;
-            }
-        }
         foreach (var account in accounts)
         {
             job.Runs.Add(new JobRun { AccountId = account.Id });
@@ -216,7 +205,6 @@ public class JobEngine
                 {
                     Account = account,
                     Proxy = proxy,
-                    Params = job.Params,
                     Logger = logger,
                     Emit = (level, message) => Emit(job, level, $"{account.Username}: {message}"),
                 };

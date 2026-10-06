@@ -63,7 +63,6 @@ public static class AppServices
         Engine = new JobEngine(JobStore, Resolver, Logger);
         Engine.Register(new CheckStatusAction());
         Engine.Register(new VerifyProxyAction(Pool));
-        Engine.Register(new SendChannelsAction());
         Engine.LoadExisting();
 
         Profiles = new Core.Chrome.ProfileStore(DataDir);
