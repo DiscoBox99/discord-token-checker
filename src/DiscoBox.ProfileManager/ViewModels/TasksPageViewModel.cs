@@ -117,7 +117,7 @@ public partial class TasksPageViewModel : ObservableObject
 
     public IReadOnlyList<string> Selections { get; } = BuildSelections();
 
-    public IReadOnlyList<string> Actions { get; } = new[] { "check_status", "verify_proxy" };
+    public IReadOnlyList<string> Actions { get; } = new[] { "check_status", "verify_proxy", "send_channels" };
 
     [ObservableProperty]
     private string selection = "All accounts";
@@ -127,6 +127,22 @@ public partial class TasksPageViewModel : ObservableObject
 
     [ObservableProperty]
     private string concurrency = "3";
+
+    [ObservableProperty]
+    private string messageText = "";
+
+    [ObservableProperty]
+    private string delayMinSec = "10";
+
+    [ObservableProperty]
+    private string delayMaxSec = "30";
+
+    [ObservableProperty]
+    private string maxChannels = "0";
+
+    public bool IsSendAction => Action == "send_channels";
+
+    partial void OnActionChanged(string value) => OnPropertyChanged(nameof(IsSendAction));
 
     [ObservableProperty]
     private JobViewModel? selectedJob;
@@ -185,7 +201,32 @@ public partial class TasksPageViewModel : ObservableObject
             return;
         }
 
-        var job = AppServices.Engine.CreateJob($"{Action} • {models.Count} acc", Action, Selection, models);
+        Dictionary<string, string>? parameters = null;
+        if (Action == "send_channels")
+        {
+            if (string.IsNullOrWhiteSpace(MessageText))
+            {
+                FooterMessage = "Message text is empty: nothing to send";
+                return;
+            }
+
+            var minSec = ParsePositive(DelayMinSec, 10);
+            var maxSec = ParsePositive(DelayMaxSec, 30);
+            if (maxSec < minSec)
+            {
+                (minSec, maxSec) = (maxSec, minSec);
+            }
+
+            parameters = new Dictionary<string, string>
+            {
+                ["text"] = MessageText,
+                ["delayMinMs"] = (minSec * 1000).ToString(),
+                ["delayMaxMs"] = (maxSec * 1000).ToString(),
+                ["maxChannels"] = ParseNonNegative(MaxChannels, 0).ToString(),
+            };
+        }
+
+        var job = AppServices.Engine.CreateJob($"{Action} • {models.Count} acc", Action, Selection, models, parameters);
         var vm = new JobViewModel(job);
         Jobs.Insert(0, vm);
         SelectedJob = vm;
@@ -239,6 +280,12 @@ public partial class TasksPageViewModel : ObservableObject
 
     private int ParseConcurrency() =>
         int.TryParse(Concurrency, out var value) && value > 0 ? value : 3;
+
+    private static int ParsePositive(string text, int fallback) =>
+        int.TryParse(text, out var value) && value > 0 ? value : fallback;
+
+    private static int ParseNonNegative(string text, int fallback) =>
+        int.TryParse(text, out var value) && value >= 0 ? value : fallback;
 
     private List<Account> ResolveSelection()
     {

@@ -19,22 +19,48 @@
         </Grid>
 
         <Border Grid.Row="1" Style="{StaticResource Panel}" Padding="12" Margin="0,12,0,0">
-            <StackPanel Orientation="Horizontal">
-                <StackPanel>
-                    <TextBlock Text="Selection" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,0,0,4"/>
-                    <ComboBox ItemsSource="{Binding Selections}" SelectedItem="{Binding Selection}" Width="170"/>
+            <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <StackPanel>
+                        <TextBlock Text="Selection" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,0,0,4"/>
+                        <ComboBox ItemsSource="{Binding Selections}" SelectedItem="{Binding Selection}" Width="170"/>
+                    </StackPanel>
+                    <StackPanel Margin="12,0,0,0">
+                        <TextBlock Text="Action" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,0,0,4"/>
+                        <ComboBox ItemsSource="{Binding Actions}" SelectedItem="{Binding Action}" Width="150"/>
+                    </StackPanel>
+                    <StackPanel Margin="12,0,0,0">
+                        <TextBlock Text="Workers" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,0,0,4"/>
+                        <TextBox Text="{Binding Concurrency, UpdateSourceTrigger=PropertyChanged}" Width="60"
+                                 VerticalAlignment="Center"/>
+                    </StackPanel>
+                    <Button Style="{StaticResource PrimaryButton}" Content="Create task"
+                            Margin="16,15,0,0" Command="{Binding CreateJobCommand}"/>
                 </StackPanel>
-                <StackPanel Margin="12,0,0,0">
-                    <TextBlock Text="Action" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,0,0,4"/>
-                    <ComboBox ItemsSource="{Binding Actions}" SelectedItem="{Binding Action}" Width="150"/>
+                <StackPanel Margin="0,12,0,0"
+                            Visibility="{Binding IsSendAction, Converter={StaticResource BoolToVis}}">
+                    <TextBlock Text="Message" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,0,0,4"/>
+                    <TextBox Text="{Binding MessageText, UpdateSourceTrigger=PropertyChanged}"
+                             AcceptsReturn="True" TextWrapping="Wrap" Height="64"
+                             VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Delay min, s" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,0,0,4"/>
+                            <TextBox Text="{Binding DelayMinSec, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                        </StackPanel>
+                        <StackPanel Margin="12,0,0,0">
+                            <TextBlock Text="Delay max, s" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,0,0,4"/>
+                            <TextBox Text="{Binding DelayMaxSec, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                        </StackPanel>
+                        <StackPanel Margin="12,0,0,0">
+                            <TextBlock Text="Max channels (0 = all)" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,0,0,4"/>
+                            <TextBox Text="{Binding MaxChannels, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
+                        </StackPanel>
+                        <TextBlock Text="random pause between channels, per account"
+                                   Style="{StaticResource Text.Muted}" FontSize="11"
+                                   VerticalAlignment="Center" Margin="14,10,0,0"/>
+                    </StackPanel>
                 </StackPanel>
-                <StackPanel Margin="12,0,0,0">
-                    <TextBlock Text="Workers" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,0,0,4"/>
-                    <TextBox Text="{Binding Concurrency, UpdateSourceTrigger=PropertyChanged}" Width="60"
-                             VerticalAlignment="Center"/>
-                </StackPanel>
-                <Button Style="{StaticResource PrimaryButton}" Content="Create task"
-                        Margin="16,15,0,0" Command="{Binding CreateJobCommand}"/>
             </StackPanel>
         </Border>
 
