@@ -96,6 +96,10 @@ public class ProxyLine
 
     public ProxyStatus Status { get; set; } = ProxyStatus.Valid;
 
+    public string? SessionId { get; set; }
+
+    public int FailStreak { get; set; }
+
     public DateTime? LastCheck { get; set; }
 
     public string? ExitIp { get; set; }

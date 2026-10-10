@@ -225,7 +225,7 @@ public class JobEngine
                 run.Note = outcome.Note;
                 if (outcome.ProxyDead && proxy is not null)
                 {
-                    resolver.Retake(proxy);
+                    resolver.ReportFailure(proxy);
                 }
                 else if (proxy is not null)
                 {

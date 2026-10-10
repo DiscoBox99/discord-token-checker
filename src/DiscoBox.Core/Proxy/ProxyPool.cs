@@ -90,10 +90,70 @@ public class ProxyPool
         lock (gate)
         {
             var line = lines.FirstOrDefault(l => l.Id == id);
+            if (line is null)
+            {
+                return;
+            }
+
+            if (line.Status == ProxyStatus.InUse)
+            {
+                line.Status = ProxyStatus.Valid;
+            }
+
+            if (line.FailStreak != 0)
+            {
+                line.FailStreak = 0;
+                store.Save(lines);
+            }
+        }
+    }
+
+    public void ReturnToPool(string id)
+    {
+        lock (gate)
+        {
+            var line = lines.FirstOrDefault(l => l.Id == id);
             if (line is { Status: ProxyStatus.InUse })
             {
                 line.Status = ProxyStatus.Valid;
             }
+        }
+    }
+
+    public ProxyLine? Find(string id)
+    {
+        lock (gate)
+        {
+            return lines.FirstOrDefault(l => l.Id == id);
+        }
+    }
+
+    public void AssignSession(string id, string sessionId)
+    {
+        lock (gate)
+        {
+            var line = lines.FirstOrDefault(l => l.Id == id);
+            if (line is not null)
+            {
+                line.SessionId = sessionId;
+                store.Save(lines);
+            }
+        }
+    }
+
+    public int BumpFailStreak(string id)
+    {
+        lock (gate)
+        {
+            var line = lines.FirstOrDefault(l => l.Id == id);
+            if (line is null)
+            {
+                return 0;
+            }
+
+            line.FailStreak++;
+            store.Save(lines);
+            return line.FailStreak;
         }
     }
 

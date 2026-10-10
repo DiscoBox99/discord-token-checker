@@ -17,6 +17,8 @@ public class ProxyResolver
 {
     public const int MaxRetakes = 3;
 
+    public const int SessionLifetimeMinutes = 1440;
+
     private readonly ProxyPool pool;
     private readonly FileLogger logger;
 
@@ -50,15 +52,39 @@ public class ProxyResolver
         return TakeFromPool();
     }
 
-    public ResolvedProxy? Retake(ResolvedProxy failed)
+    public void ReportFailure(ResolvedProxy failed)
     {
-        if (failed.PoolLineId is not null)
+        if (failed.PoolLineId is null)
         {
-            pool.MarkDead(failed.PoolLineId);
-            logger.Warn("proxy", $"pool line {failed.PoolLineId} marked dead after failed task");
+            logger.Warn("proxy", "manual proxy reported dead, nothing to re-roll");
+            return;
         }
 
-        return TakeFromPool();
+        var line = pool.Find(failed.PoolLineId);
+        if (line is null)
+        {
+            return;
+        }
+
+        var streak = pool.BumpFailStreak(line.Id);
+        if (line.SessionId is null)
+        {
+            pool.MarkDead(line.Id);
+            logger.Warn("proxy", $"pool line {line.Id} marked dead: own session credentials, cannot re-roll");
+            return;
+        }
+
+        if (streak >= MaxRetakes)
+        {
+            pool.MarkDead(line.Id);
+            logger.Warn("proxy", $"pool line {line.Id} marked dead after {streak} consecutive transport failures");
+            return;
+        }
+
+        pool.AssignSession(line.Id, NewSessionId());
+        pool.ReturnToPool(line.Id);
+        logger.Warn("proxy",
+            $"pool line {line.Id}: transport failure {streak}/{MaxRetakes}, session re-rolled to a new node");
     }
 
     public void Release(ResolvedProxy? resolved)
@@ -82,7 +108,7 @@ public class ProxyResolver
         {
             return new ResolvedProxy
             {
-                Endpoint = ProxyEndpoint.Parse(line.Url),
+                Endpoint = EnsureStickySession(ProxyEndpoint.Parse(line.Url), line),
                 PoolLineId = line.Id,
             };
         }
@@ -93,4 +119,40 @@ public class ProxyResolver
             return null;
         }
     }
+
+    private ProxyEndpoint EnsureStickySession(ProxyEndpoint endpoint, ProxyLine line)
+    {
+        if (endpoint.User is null)
+        {
+            return endpoint;
+        }
+
+        var password = endpoint.Password ?? "";
+        if (password.Contains("_session-", StringComparison.OrdinalIgnoreCase))
+        {
+            return endpoint;
+        }
+
+        var sessionId = line.SessionId;
+        if (string.IsNullOrEmpty(sessionId))
+        {
+            sessionId = NewSessionId();
+            pool.AssignSession(line.Id, sessionId);
+            logger.Info("proxy", $"pool line {line.Id}: assigned sticky session {sessionId}");
+        }
+
+        var suffix = password.Contains("_lifetime-", StringComparison.OrdinalIgnoreCase)
+            ? $"_session-{sessionId}"
+            : $"_session-{sessionId}_lifetime-{SessionLifetimeMinutes}";
+        return new ProxyEndpoint
+        {
+            Scheme = endpoint.Scheme,
+            Host = endpoint.Host,
+            Port = endpoint.Port,
+            User = endpoint.User,
+            Password = password + suffix,
+        };
+    }
+
+    private static string NewSessionId() => Guid.NewGuid().ToString("N")[..12];
 }
