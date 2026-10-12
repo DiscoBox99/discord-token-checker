@@ -389,6 +389,9 @@ public partial class AccountsPageViewModel : ObservableObject
         await Task.Run(() =>
             AppServices.Engine.RunAsync(job, models, AppServices.Settings.Concurrency, CancellationToken.None));
 
+        AppServices.PersistAccounts();
+        AppServices.Pool.Persist();
+
         foreach (var row in targets)
         {
             row.Sync();

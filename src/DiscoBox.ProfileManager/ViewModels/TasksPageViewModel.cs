@@ -234,6 +234,8 @@ public partial class TasksPageViewModel : ObservableObject
         FooterMessage = $"Job created: {job.Name} ({models.Count} runs)";
 
         await Task.Run(() => AppServices.Engine.RunAsync(job, models, ParseConcurrency(), vm.Cancellation.Token));
+        AppServices.PersistAccounts();
+        AppServices.Pool.Persist();
         RefreshSelected();
         FooterMessage = $"Job {job.Status}: {vm.CountersText}";
     }
@@ -261,6 +263,8 @@ public partial class TasksPageViewModel : ObservableObject
         FooterMessage = $"Retrying {retry} runs";
         await Task.Run(() =>
             AppServices.Engine.RetryFailedAsync(vm.Model, models, ParseConcurrency(), vm.Cancellation.Token));
+        AppServices.PersistAccounts();
+        AppServices.Pool.Persist();
         RefreshSelected();
         FooterMessage = $"Job {vm.Model.Status}: {vm.CountersText}";
     }
