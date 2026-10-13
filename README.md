@@ -36,12 +36,12 @@ Stack:
 ## Install
 
 Get the self-contained zip from the [Releases page](https://github.com/d1sc0d3r/discord-token-checker/releases),
-unpack, run DiscoBox.ProfileManager.exe.
+unpack, run DiscoBox.exe.
 
 Also you can build from source:
 
     dotnet build src/DiscoBox.sln
-    src\DiscoBox.ProfileManager\bin\Debug\net8.0-windows\DiscoBox.ProfileManager.exe
+    src\DiscoBox.App\bin\Debug\net8.0-windows\DiscoBox.exe
 
 ## First run
 0. Install Google Chrome and download latest [GOST](https://github.com/go-gost/gost/releases/) binaries

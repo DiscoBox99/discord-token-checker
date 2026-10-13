@@ -1,4 +1,4 @@
-﻿
+
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
@@ -7,7 +7,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DiscoBox.Core", "DiscoBox.C
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DiscoBox.Ui", "DiscoBox.Ui\DiscoBox.Ui.csproj", "{0EC7192D-48D0-4730-812F-BB33033723FD}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DiscoBox.ProfileManager", "DiscoBox.ProfileManager\DiscoBox.ProfileManager.csproj", "{328436AE-2A64-43D9-85D3-3629E09962D4}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "DiscoBox.App", "DiscoBox.App\DiscoBox.App.csproj", "{328436AE-2A64-43D9-85D3-3629E09962D4}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
