@@ -107,7 +107,11 @@ public class ChannelInfo
 
     public int Type { get; init; }
 
-    public long Permissions { get; init; }
+    public long Permissions { get; set; }
+
+    public bool HasPermissions { get; set; }
+
+    public List<OverwriteInfo> Overwrites { get; set; } = new();
 
     public bool IsText => Type == 0;
 
@@ -126,6 +130,24 @@ public class ChannelsResult
     public string? Error { get; init; }
 
     public TimeSpan Elapsed { get; init; }
+}
+
+public class GuildDetailResult
+{
+    public GuildDetail? Detail { get; init; }
+
+    public int? StatusCode { get; init; }
+
+    public string? Error { get; init; }
+}
+
+public class MemberResult
+{
+    public MemberInfo? Member { get; init; }
+
+    public int? StatusCode { get; init; }
+
+    public string? Error { get; init; }
 }
 
 public class DiscordClient
@@ -338,6 +360,66 @@ public class DiscordClient
         }
     }
 
+    public async Task<GuildDetailResult> GetGuildAsync(string token, ProxyEndpoint? proxy,
+        string guildId, int timeoutSeconds = 20, CancellationToken ct = default)
+    {
+        var url = $"{baseUrl}/guilds/{guildId}";
+        try
+        {
+            using var client = HttpFactory.Create(proxy, timeoutSeconds);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            AddHeaders(request, token);
+
+            using var response = await client.SendAsync(request, ct);
+            var body = await response.Content.ReadAsStringAsync(ct);
+            if ((int)response.StatusCode != 200)
+            {
+                return new GuildDetailResult
+                {
+                    StatusCode = (int)response.StatusCode,
+                    Error = BodyMessage(body) ?? $"unexpected status {(int)response.StatusCode}",
+                };
+            }
+
+            return new GuildDetailResult { Detail = ParseGuildDetail(body), StatusCode = 200 };
+        }
+        catch (Exception exception)
+        {
+            logger.Error(Source, $"GET {url} failed", exception);
+            return new GuildDetailResult { Error = exception.Message };
+        }
+    }
+
+    public async Task<MemberResult> GetCurrentMemberAsync(string token, ProxyEndpoint? proxy,
+        string guildId, int timeoutSeconds = 20, CancellationToken ct = default)
+    {
+        var url = $"{baseUrl}/users/@me/guilds/{guildId}/member";
+        try
+        {
+            using var client = HttpFactory.Create(proxy, timeoutSeconds);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            AddHeaders(request, token);
+
+            using var response = await client.SendAsync(request, ct);
+            var body = await response.Content.ReadAsStringAsync(ct);
+            if ((int)response.StatusCode != 200)
+            {
+                return new MemberResult
+                {
+                    StatusCode = (int)response.StatusCode,
+                    Error = BodyMessage(body) ?? $"unexpected status {(int)response.StatusCode}",
+                };
+            }
+
+            return new MemberResult { Member = ParseMember(body), StatusCode = 200 };
+        }
+        catch (Exception exception)
+        {
+            logger.Error(Source, $"GET {url} failed", exception);
+            return new MemberResult { Error = exception.Message };
+        }
+    }
+
     private static void AddHeaders(HttpRequestMessage request, string token)
     {
         request.Headers.TryAddWithoutValidation("Authorization", token);
@@ -519,15 +601,34 @@ public class DiscordClient
             foreach (var element in document.RootElement.EnumerateArray())
             {
                 long permissions = 0;
+                var hasPermissions = false;
                 if (element.TryGetProperty("permissions", out var perms))
                 {
                     if (perms.ValueKind == JsonValueKind.String)
                     {
-                        long.TryParse(perms.GetString(), out permissions);
+                        hasPermissions = long.TryParse(perms.GetString(), out permissions);
                     }
                     else if (perms.ValueKind == JsonValueKind.Number)
                     {
                         permissions = perms.GetInt64();
+                        hasPermissions = true;
+                    }
+                }
+
+                var overwrites = new List<OverwriteInfo>();
+                if (element.TryGetProperty("permission_overwrites", out var list) &&
+                    list.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (var item in list.EnumerateArray())
+                    {
+                        overwrites.Add(new OverwriteInfo
+                        {
+                            Id = item.TryGetProperty("id", out var oid) ? oid.GetString() ?? "" : "",
+                            Type = item.TryGetProperty("type", out var otype) &&
+                                   otype.ValueKind == JsonValueKind.Number ? otype.GetInt32() : 0,
+                            Allow = ParseLong(item, "allow"),
+                            Deny = ParseLong(item, "deny"),
+                        });
                     }
                 }
 
@@ -538,6 +639,8 @@ public class DiscordClient
                     Type = element.TryGetProperty("type", out var type) &&
                            type.ValueKind == JsonValueKind.Number ? type.GetInt32() : -1,
                     Permissions = permissions,
+                    HasPermissions = hasPermissions,
+                    Overwrites = overwrites,
                 });
             }
         }
@@ -546,6 +649,90 @@ public class DiscordClient
         }
 
         return channels;
+    }
+
+    private static long ParseLong(JsonElement element, string property)
+    {
+        if (!element.TryGetProperty(property, out var value))
+        {
+            return 0;
+        }
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.String => long.TryParse(value.GetString(), out var parsed) ? parsed : 0,
+            JsonValueKind.Number => value.GetInt64(),
+            _ => 0,
+        };
+    }
+
+    private static GuildDetail ParseGuildDetail(string body)
+    {
+        var roles = new List<RoleInfo>();
+        var detail = new GuildDetail();
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            var root = document.RootElement;
+            detail = new GuildDetail
+            {
+                Id = root.TryGetProperty("id", out var id) ? id.GetString() ?? "" : "",
+                OwnerId = root.TryGetProperty("owner_id", out var owner) ? owner.GetString() ?? "" : "",
+                Roles = roles,
+            };
+
+            if (root.TryGetProperty("roles", out var list) && list.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in list.EnumerateArray())
+                {
+                    roles.Add(new RoleInfo
+                    {
+                        Id = item.TryGetProperty("id", out var rid) ? rid.GetString() ?? "" : "",
+                        Permissions = ParseLong(item, "permissions"),
+                    });
+                }
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        return detail;
+    }
+
+    private static MemberInfo ParseMember(string body)
+    {
+        var roleIds = new List<string>();
+        var member = new MemberInfo();
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            var root = document.RootElement;
+            member = new MemberInfo
+            {
+                UserId = root.TryGetProperty("user", out var user) &&
+                         user.TryGetProperty("id", out var userId)
+                    ? userId.GetString() ?? ""
+                    : "",
+                RoleIds = roleIds,
+            };
+
+            if (root.TryGetProperty("roles", out var list) && list.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var item in list.EnumerateArray())
+                {
+                    if (item.ValueKind == JsonValueKind.String)
+                    {
+                        roleIds.Add(item.GetString() ?? "");
+                    }
+                }
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        return member;
     }
 
     private static IReadOnlyList<GuildInfo> ParseGuilds(string body)

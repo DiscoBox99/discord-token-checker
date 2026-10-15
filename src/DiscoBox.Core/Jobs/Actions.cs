@@ -138,8 +138,31 @@ public class SendChannelsAction : IJobAction
         foreach (var guild in guilds.Guilds)
         {
             var channels = await client.GetGuildChannelsAsync(context.Account.Token, proxy, guild.Id, ct: token);
+            var missing = channels.Channels.Any(c => c.IsText && !c.HasPermissions);
+            GuildDetail? detail = null;
+            MemberInfo? member = null;
+            if (missing)
+            {
+                detail = (await client.GetGuildAsync(context.Account.Token, proxy, guild.Id, ct: token)).Detail;
+                member = (await client.GetCurrentMemberAsync(context.Account.Token, proxy, guild.Id, ct: token)).Member;
+                if (detail is null || member is null)
+                {
+                    context.Emit("warn",
+                        $"permissions unavailable for {guild.Name}, falling back to every text channel");
+                }
+            }
+
+            foreach (var channel in channels.Channels)
+            {
+                if (!channel.HasPermissions && detail is not null && member is not null)
+                {
+                    channel.Permissions = DiscordPermissions.Compute(detail, member, channel);
+                    channel.HasPermissions = true;
+                }
+            }
+
             targets.AddRange(channels.Channels
-                .Where(c => c.IsSendable)
+                .Where(c => c.HasPermissions ? c.IsSendable : c.IsText)
                 .Select(c => (guild.Name, c)));
         }
 
