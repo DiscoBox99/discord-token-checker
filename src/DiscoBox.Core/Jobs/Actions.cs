@@ -135,7 +135,18 @@ public class SendChannelsAction : IJobAction
         }
 
         var targets = new List<(string Guild, ChannelInfo Channel)>();
-        foreach (var guild in guilds.Guilds)
+        var guildFilter = Param(context, "guildFilter", "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var scoped = guildFilter.Length > 0
+            ? guilds.Guilds.Where(g => guildFilter.Any(f =>
+                g.Name.Contains(f, StringComparison.OrdinalIgnoreCase))).ToList()
+            : guilds.Guilds;
+        if (guildFilter.Length > 0)
+        {
+            context.Emit("info", $"guild filter matched {scoped.Count} of {guilds.Guilds.Count} guilds");
+        }
+
+        foreach (var guild in scoped)
         {
             var channels = await client.GetGuildChannelsAsync(context.Account.Token, proxy, guild.Id, ct: token);
             var missing = channels.Channels.Any(c => c.IsText && !c.HasPermissions);
@@ -152,11 +163,16 @@ public class SendChannelsAction : IJobAction
                 }
             }
 
+            var categories = channels.Channels
+                .Where(c => c.Type == 4)
+                .GroupBy(c => c.Id)
+                .ToDictionary(g => g.Key, g => g.First().Overwrites);
             foreach (var channel in channels.Channels)
             {
                 if (!channel.HasPermissions && detail is not null && member is not null)
                 {
-                    channel.Permissions = DiscordPermissions.Compute(detail, member, channel);
+                    categories.TryGetValue(channel.ParentId, out var parentOverwrites);
+                    channel.Permissions = DiscordPermissions.Compute(detail, member, channel, parentOverwrites);
                     channel.HasPermissions = true;
                 }
             }

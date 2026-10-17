@@ -140,6 +140,9 @@ public partial class TasksPageViewModel : ObservableObject
     [ObservableProperty]
     private string maxChannels = "0";
 
+    [ObservableProperty]
+    private string guildFilter = "";
+
     public bool IsSendAction => Action == "send_channels";
 
     partial void OnActionChanged(string value) => OnPropertyChanged(nameof(IsSendAction));
@@ -229,6 +232,7 @@ public partial class TasksPageViewModel : ObservableObject
                 ["delayMinMs"] = (minSec * 1000).ToString(),
                 ["delayMaxMs"] = (maxSec * 1000).ToString(),
                 ["maxChannels"] = ParseNonNegative(MaxChannels, 0).ToString(),
+                ["guildFilter"] = GuildFilter.Trim(),
             };
         }
 

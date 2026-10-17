@@ -107,6 +107,8 @@ public class ChannelInfo
 
     public int Type { get; init; }
 
+    public string ParentId { get; init; } = "";
+
     public long Permissions { get; set; }
 
     public bool HasPermissions { get; set; }
@@ -638,6 +640,10 @@ public class DiscordClient
                     Name = element.TryGetProperty("name", out var name) ? name.GetString() ?? "" : "",
                     Type = element.TryGetProperty("type", out var type) &&
                            type.ValueKind == JsonValueKind.Number ? type.GetInt32() : -1,
+                    ParentId = element.TryGetProperty("parent_id", out var parent) &&
+                               parent.ValueKind == JsonValueKind.String
+                        ? parent.GetString() ?? ""
+                        : "",
                     Permissions = permissions,
                     HasPermissions = hasPermissions,
                     Overwrites = overwrites,

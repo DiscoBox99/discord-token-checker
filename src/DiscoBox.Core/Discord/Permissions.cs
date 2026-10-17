@@ -44,7 +44,8 @@ public static class DiscordPermissions
 
     private const long All = -1L;
 
-    public static long Compute(GuildDetail guild, MemberInfo member, ChannelInfo channel)
+    public static long Compute(GuildDetail guild, MemberInfo member, ChannelInfo channel,
+        IReadOnlyList<OverwriteInfo>? parentOverwrites = null)
     {
         if (member.UserId == guild.OwnerId)
         {
@@ -62,7 +63,9 @@ public static class DiscordPermissions
             return All;
         }
 
-        var everyone = channel.Overwrites.FirstOrDefault(o => o.Type == 0 && o.Id == guild.Id);
+        var overwrites = MergeOverwrites(channel.Overwrites, parentOverwrites);
+
+        var everyone = overwrites.FirstOrDefault(o => o.Type == 0 && o.Id == guild.Id);
         if (everyone is not null)
         {
             basePermissions &= ~everyone.Deny;
@@ -71,7 +74,7 @@ public static class DiscordPermissions
 
         long roleAllow = 0;
         long roleDeny = 0;
-        foreach (var overwrite in channel.Overwrites.Where(o => o.Type == 0 && member.RoleIds.Contains(o.Id)))
+        foreach (var overwrite in overwrites.Where(o => o.Type == 0 && member.RoleIds.Contains(o.Id)))
         {
             roleAllow |= overwrite.Allow;
             roleDeny |= overwrite.Deny;
@@ -80,7 +83,7 @@ public static class DiscordPermissions
         basePermissions &= ~roleDeny;
         basePermissions |= roleAllow;
 
-        var memberOverwrite = channel.Overwrites.FirstOrDefault(o => o.Type == 1 && o.Id == member.UserId);
+        var memberOverwrite = overwrites.FirstOrDefault(o => o.Type == 1 && o.Id == member.UserId);
         if (memberOverwrite is not null)
         {
             basePermissions &= ~memberOverwrite.Deny;
@@ -88,5 +91,24 @@ public static class DiscordPermissions
         }
 
         return basePermissions;
+    }
+
+    // channel-level overwrites win over the parent category per channel
+    private static IReadOnlyList<OverwriteInfo> MergeOverwrites(
+        IReadOnlyList<OverwriteInfo> channel, IReadOnlyList<OverwriteInfo>? parent)
+    {
+        if (parent is null || parent.Count == 0)
+        {
+            return channel;
+        }
+
+        var merged = parent.ToList();
+        foreach (var overwrite in channel)
+        {
+            merged.RemoveAll(o => o.Type == overwrite.Type && o.Id == overwrite.Id);
+            merged.Add(overwrite);
+        }
+
+        return merged;
     }
 }

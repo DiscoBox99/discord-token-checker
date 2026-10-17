@@ -56,6 +56,10 @@
                             <TextBlock Text="Max channels (0 = all)" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,0,0,4"/>
                             <TextBox Text="{Binding MaxChannels, UpdateSourceTrigger=PropertyChanged}" Width="70"/>
                         </StackPanel>
+                        <StackPanel Margin="12,0,0,0">
+                            <TextBlock Text="Guild filter (empty = all)" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,0,0,4"/>
+                            <TextBox Text="{Binding GuildFilter, UpdateSourceTrigger=PropertyChanged}" Width="170"/>
+                        </StackPanel>
                         <TextBlock Text="random pause between channels, per account"
                                    Style="{StaticResource Text.Muted}" FontSize="11"
                                    VerticalAlignment="Center" Margin="14,10,0,0"/>
