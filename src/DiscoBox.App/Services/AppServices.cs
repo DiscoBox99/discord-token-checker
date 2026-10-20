@@ -64,6 +64,7 @@ public static class AppServices
         Engine.Register(new CheckStatusAction());
         Engine.Register(new VerifyProxyAction(Pool));
         Engine.Register(new SendChannelsAction());
+        Engine.Register(new FetchStatsAction());
         Engine.LoadExisting();
 
         Profiles = new Core.Chrome.ProfileStore(DataDir);

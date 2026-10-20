@@ -48,12 +48,13 @@
                                 <ColumnDefinition Width="*"/>
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             <TextBlock Grid.Row="0" Grid.Column="0" Text="Token" Style="{StaticResource Text.Muted}"/>
                             <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal">
@@ -62,15 +63,23 @@
                                         Margin="6,-3,0,0" Click="CopyToken_Click" ToolTip="Copy token"/>
                             </StackPanel>
                             <TextBlock Grid.Row="1" Grid.Column="0" Text="Proxy" Style="{StaticResource Text.Muted}" Margin="0,7,0,0"/>
-                            <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Row.ProxyFull}" Style="{StaticResource Text.Mono}" Margin="0,7,0,0"/>
-                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Group" Style="{StaticResource Text.Muted}" Margin="0,7,0,0"/>
-                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Row.Group}" Style="{StaticResource Text.Body}" Margin="0,7,0,0"/>
-                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Tags" Style="{StaticResource Text.Muted}" Margin="0,7,0,0"/>
-                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Row.Tags}" Style="{StaticResource Text.Body}" Margin="0,7,0,0"/>
-                            <TextBlock Grid.Row="4" Grid.Column="0" Text="Checked" Style="{StaticResource Text.Muted}" Margin="0,7,0,0"/>
-                            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Row.LastChecked}" Style="{StaticResource Text.Body}" Margin="0,7,0,0"/>
-                            <TextBlock Grid.Row="5" Grid.Column="0" Text="Notes" Style="{StaticResource Text.Muted}" Margin="0,7,0,0"/>
-                            <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Row.Notes}" Style="{StaticResource Text.Secondary}"
+                            <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,7,0,0">
+                                <TextBlock Text="{Binding Row.ProxyDisplay}" Style="{StaticResource Text.Mono}"
+                                           TextTrimming="CharacterEllipsis" MaxWidth="420"/>
+                                <Button Style="{StaticResource IconButton}" Content="&#xE8C8;" Width="22" Height="22"
+                                        Margin="6,-3,0,0" Click="CopyProxy_Click" ToolTip="Copy proxy url"
+                                        Visibility="{Binding Row.HasProxy, Converter={StaticResource BoolToVis}}"/>
+                            </StackPanel>
+                            <TextBlock Grid.Row="2" Grid.Column="0" Text="Stats" Style="{StaticResource Text.Muted}" Margin="0,7,0,0"/>
+                            <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Row.StatsText}" Style="{StaticResource Text.Body}" Margin="0,7,0,0"/>
+                            <TextBlock Grid.Row="3" Grid.Column="0" Text="Group" Style="{StaticResource Text.Muted}" Margin="0,7,0,0"/>
+                            <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding Row.Group}" Style="{StaticResource Text.Body}" Margin="0,7,0,0"/>
+                            <TextBlock Grid.Row="4" Grid.Column="0" Text="Tags" Style="{StaticResource Text.Muted}" Margin="0,7,0,0"/>
+                            <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding Row.Tags}" Style="{StaticResource Text.Body}" Margin="0,7,0,0"/>
+                            <TextBlock Grid.Row="5" Grid.Column="0" Text="Checked" Style="{StaticResource Text.Muted}" Margin="0,7,0,0"/>
+                            <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding Row.LastChecked}" Style="{StaticResource Text.Body}" Margin="0,7,0,0"/>
+                            <TextBlock Grid.Row="6" Grid.Column="0" Text="Notes" Style="{StaticResource Text.Muted}" Margin="0,7,0,0"/>
+                            <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding Row.Notes}" Style="{StaticResource Text.Secondary}"
                                        TextWrapping="Wrap" Margin="0,7,0,0"/>
                         </Grid>
 
@@ -86,6 +95,7 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
                             <Button Grid.Row="0" Grid.Column="0" Style="{StaticResource PrimaryButton}"
                                     Content="Open in Chrome" Command="{Binding OpenInChromeCommand}"/>
@@ -94,7 +104,9 @@
                                     Content="Set proxy..." Command="{Binding SetProxyCommand}"/>
                             <Button Grid.Row="1" Grid.Column="2" Margin="0,8,0,0"
                                     Content="Use random pool" Command="{Binding UseRandomCommand}"/>
-                            <Button Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3"
+                            <Button Grid.Row="2" Grid.Column="0" Margin="0,8,0,0"
+                                    Content="Fetch stats" Command="{Binding FetchStatsCommand}"/>
+                            <Button Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="3"
                                     Style="{StaticResource DangerButton}" Margin="0,8,0,0"
                                     Content="Delete account" Command="{Binding DeleteCommand}"/>
                         </Grid>
@@ -129,8 +141,7 @@
                                 <ComboBox ItemsSource="{Binding ProxyModes}" SelectedItem="{Binding ProxyMode}"/>
                                 <TextBlock Text="Proxy URL (manual mode)" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,10,0,4"/>
                                 <TextBox Text="{Binding ProxyUrl, UpdateSourceTrigger=PropertyChanged}"
-                                         FontFamily="{StaticResource Font.Mono}" FontSize="12"
-                                         IsEnabled="{Binding IsManual}"/>
+                                         FontFamily="{StaticResource Font.Mono}" FontSize="12"/>
                             </StackPanel>
                         </Grid>
                         <Button Style="{StaticResource PrimaryButton}" Content="Save changes" Margin="0,14,0,0"

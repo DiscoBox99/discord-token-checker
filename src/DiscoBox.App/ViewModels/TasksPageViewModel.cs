@@ -117,7 +117,8 @@ public partial class TasksPageViewModel : ObservableObject
 
     public IReadOnlyList<string> Selections { get; } = BuildSelections();
 
-    public IReadOnlyList<string> Actions { get; } = new[] { "check_status", "verify_proxy", "send_channels" };
+    public IReadOnlyList<string> Actions { get; } =
+        new[] { "check_status", "verify_proxy", "send_channels", "fetch_stats" };
 
     [ObservableProperty]
     private string selection = "All accounts";

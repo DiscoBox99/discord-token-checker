@@ -72,6 +72,9 @@ public partial class AccountCardViewModel : ObservableObject
     private Task CheckAsync() => page.RunJobAsync("check_status", new[] { Row });
 
     [RelayCommand]
+    private Task FetchStatsAsync() => page.RunJobAsync("fetch_stats", new[] { Row });
+
+    [RelayCommand]
     private Task OpenInChromeAsync() => page.OpenAccountFor(Row);
 
     [RelayCommand]
@@ -103,10 +106,15 @@ public partial class AccountCardViewModel : ObservableObject
         Model.Tags = AccountsPageViewModel.ParseTags(Tags);
         Model.Notes = Notes;
 
-        if (IsManual && ProxyUrl.Trim().Length > 0)
+        if (ProxyUrl.Trim().Length > 0)
         {
             Model.ProxyMode = Core.Models.ProxyMode.Manual;
             Model.ProxyUrl = ProxyUrl.Trim();
+        }
+        else if (IsManual)
+        {
+            Model.ProxyMode = Core.Models.ProxyMode.Manual;
+            Model.ProxyUrl = null;
         }
         else
         {

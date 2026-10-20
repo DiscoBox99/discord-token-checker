@@ -17,6 +17,9 @@
             <MenuItem Header="Check status"
                       Command="{Binding DataContext.CheckOneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                       CommandParameter="{Binding}"/>
+            <MenuItem Header="Fetch stats"
+                      Command="{Binding DataContext.FetchStatsOneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                      CommandParameter="{Binding}"/>
             <MenuItem Header="Set proxy..."
                       Command="{Binding DataContext.SetProxyOneCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                       CommandParameter="{Binding}"/>
@@ -78,12 +81,13 @@
 
         <Grid Grid.Row="2" Margin="10,14,10,0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="200"/>
-                <ColumnDefinition Width="110"/>
-                <ColumnDefinition Width="200"/>
-                <ColumnDefinition Width="120"/>
+                <ColumnDefinition Width="180"/>
+                <ColumnDefinition Width="100"/>
+                <ColumnDefinition Width="180"/>
+                <ColumnDefinition Width="100"/>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="230"/>
+                <ColumnDefinition Width="170"/>
+                <ColumnDefinition Width="210"/>
             </Grid.ColumnDefinitions>
             <TextBlock Grid.Column="0" Text="ACCOUNT" FontSize="11" FontWeight="SemiBold"
                        Foreground="{StaticResource Brush.Text.Muted}" Margin="0,0,0,6"/>
@@ -95,7 +99,9 @@
                        Foreground="{StaticResource Brush.Text.Muted}" Margin="10,0,0,6"/>
             <TextBlock Grid.Column="4" Text="PROXY" FontSize="11" FontWeight="SemiBold"
                        Foreground="{StaticResource Brush.Text.Muted}" Margin="10,0,0,6"/>
-            <TextBlock Grid.Column="5" Text="LAST TASK" FontSize="11" FontWeight="SemiBold"
+            <TextBlock Grid.Column="5" Text="STATS" FontSize="11" FontWeight="SemiBold"
+                       Foreground="{StaticResource Brush.Text.Muted}" Margin="10,0,0,6"/>
+            <TextBlock Grid.Column="6" Text="LAST TASK" FontSize="11" FontWeight="SemiBold"
                        Foreground="{StaticResource Brush.Text.Muted}" Margin="10,0,0,6"/>
         </Grid>
 
@@ -159,37 +165,42 @@
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
                                             <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="200"/>
-                                                    <ColumnDefinition Width="110"/>
-                                                    <ColumnDefinition Width="200"/>
-                                                    <ColumnDefinition Width="120"/>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="230"/>
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Grid.Column="0" Text="{Binding Username}"
-                                                           Style="{StaticResource Text.Body}" VerticalAlignment="Center"/>
-                                                <ui:StatusChip Grid.Column="1" Status="{Binding Status}"
-                                                               Text="{Binding StatusText}" Margin="10,0,0,0"/>
-                                                <TextBlock Grid.Column="2" Text="{Binding TokenMasked}"
-                                                           Style="{StaticResource Text.Mono}" Margin="10,0,0,0" VerticalAlignment="Center"/>
-                                                <TextBlock Grid.Column="3" Text="{Binding LastChecked}"
-                                                           Style="{StaticResource Text.Muted}" Margin="10,0,0,0"
-                                                           VerticalAlignment="Center"/>
-                                                <TextBlock Grid.Column="4" Text="{Binding ProxyLabel}"
-                                                           Style="{StaticResource Text.Mono}" Margin="10,0,0,0" VerticalAlignment="Center"/>
-                                                <StackPanel Grid.Column="5" Orientation="Horizontal" Margin="10,0,0,0"
-                                                            VerticalAlignment="Center"
-                                                            Visibility="{Binding HasLastTask, Converter={StaticResource BoolToVis}}">
-                                                    <ui:StatusChip Status="{Binding LastTaskResult}" />
-                                                    <TextBlock Text="{Binding LastTaskName}" Style="{StaticResource Text.Mono}"
-                                                               Margin="8,0,0,0"/>
-                                                    <TextBlock Text="{Binding LastTaskTime}" Style="{StaticResource Text.Muted}"
-                                                               Margin="8,0,0,0"/>
-                                                </StackPanel>
-                                                <TextBlock Grid.Column="5" Text="—" Style="{StaticResource Text.Muted}"
-                                                           Margin="10,0,0,0" VerticalAlignment="Center"
-                                                           Visibility="{Binding HasLastTask, Converter={StaticResource BoolToVisInverse}}"/>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="180"/>
+                                                <ColumnDefinition Width="100"/>
+                                                <ColumnDefinition Width="180"/>
+                                                <ColumnDefinition Width="100"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="170"/>
+                                                <ColumnDefinition Width="210"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding Username}"
+                                                       Style="{StaticResource Text.Body}" VerticalAlignment="Center"/>
+                                            <ui:StatusChip Grid.Column="1" Status="{Binding Status}"
+                                                           Text="{Binding StatusText}" Margin="10,0,0,0"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding TokenMasked}"
+                                                       Style="{StaticResource Text.Mono}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="3" Text="{Binding LastChecked}"
+                                                       Style="{StaticResource Text.Muted}" Margin="10,0,0,0"
+                                                       VerticalAlignment="Center"/>
+                                            <TextBlock Grid.Column="4" Text="{Binding ProxyDisplay}"
+                                                       Style="{StaticResource Text.Mono}" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding ProxyDisplay}"/>
+                                            <TextBlock Grid.Column="5" Text="{Binding StatsText}"
+                                                       Style="{StaticResource Text.Muted}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                            <StackPanel Grid.Column="6" Orientation="Horizontal" Margin="10,0,0,0"
+                                                        VerticalAlignment="Center"
+                                                        Visibility="{Binding HasLastTask, Converter={StaticResource BoolToVis}}">
+                                                <ui:StatusChip Status="{Binding LastTaskResult}" />
+                                                <TextBlock Text="{Binding LastTaskName}" Style="{StaticResource Text.Mono}"
+                                                           Margin="8,0,0,0"/>
+                                                <TextBlock Text="{Binding LastTaskTime}" Style="{StaticResource Text.Muted}"
+                                                           Margin="8,0,0,0"/>
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="6" Text="—" Style="{StaticResource Text.Muted}"
+                                                       Margin="10,0,0,0" VerticalAlignment="Center"
+                                                       Visibility="{Binding HasLastTask, Converter={StaticResource BoolToVisInverse}}"/>
                                             </Grid>
                                         </DataTemplate>
                                     </ListBox.ItemTemplate>

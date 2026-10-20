@@ -83,6 +83,14 @@ public class Account
 
     public DateTime? LastTaskTime { get; set; }
 
+    public int? StatsServers { get; set; }
+
+    public int? StatsChats { get; set; }
+
+    public int? StatsFriends { get; set; }
+
+    public DateTime? StatsAt { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 

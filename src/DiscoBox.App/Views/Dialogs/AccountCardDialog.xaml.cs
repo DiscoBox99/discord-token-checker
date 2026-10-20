@@ -20,7 +20,10 @@ public partial class AccountCardDialog : Window
         vm.Password = EditPasswordBox.Password;
 
     private void CopyToken_Click(object sender, RoutedEventArgs e) =>
-        Clipboard.SetText(vm.Row.TokenMasked);
+        Clipboard.SetText(vm.Row.Model.Token);
+
+    private void CopyProxy_Click(object sender, RoutedEventArgs e) =>
+        Clipboard.SetText(vm.Row.ProxyFull);
 
     private void Close_Click(object sender, RoutedEventArgs e) => DialogResult = false;
 }

@@ -152,6 +152,15 @@ public class MemberResult
     public string? Error { get; init; }
 }
 
+public class RelationshipsResult
+{
+    public int Friends { get; init; }
+
+    public int? StatusCode { get; init; }
+
+    public string? Error { get; init; }
+}
+
 public class DiscordClient
 {
     private const string Source = "discord";
@@ -392,9 +401,38 @@ public class DiscordClient
         }
     }
 
-    public async Task<MemberResult> GetCurrentMemberAsync(string token, ProxyEndpoint? proxy,
-        string guildId, int timeoutSeconds = 20, CancellationToken ct = default)
+    public async Task<RelationshipsResult> GetRelationshipsAsync(string token, ProxyEndpoint? proxy,
+        int timeoutSeconds = 20, CancellationToken ct = default)
     {
+        var url = $"{baseUrl}/users/@me/relationships";
+        try
+        {
+            using var client = HttpFactory.Create(proxy, timeoutSeconds);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            AddHeaders(request, token);
+
+            using var response = await client.SendAsync(request, ct);
+            var body = await response.Content.ReadAsStringAsync(ct);
+            if ((int)response.StatusCode != 200)
+            {
+                return new RelationshipsResult
+                {
+                    StatusCode = (int)response.StatusCode,
+                    Error = BodyMessage(body) ?? $"unexpected status {(int)response.StatusCode}",
+                };
+            }
+
+            return new RelationshipsResult { Friends = ParseFriendCount(body), StatusCode = 200 };
+        }
+        catch (Exception exception)
+        {
+            logger.Error(Source, $"GET {url} failed", exception);
+            return new RelationshipsResult { Error = exception.Message };
+        }
+    }
+
+    public async Task<MemberResult> GetCurrentMemberAsync(string token, ProxyEndpoint? proxy,
+        string guildId, int timeoutSeconds = 20, CancellationToken ct = default)    {
         var url = $"{baseUrl}/users/@me/guilds/{guildId}/member";
         try
         {
@@ -704,6 +742,33 @@ public class DiscordClient
         }
 
         return detail;
+    }
+
+    private static int ParseFriendCount(string body)
+    {
+        var friends = 0;
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            if (document.RootElement.ValueKind != JsonValueKind.Array)
+            {
+                return 0;
+            }
+
+            foreach (var element in document.RootElement.EnumerateArray())
+            {
+                if (element.TryGetProperty("type", out var type) &&
+                    type.ValueKind == JsonValueKind.Number && type.GetInt32() == 1)
+                {
+                    friends++;
+                }
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        return friends;
     }
 
     private static MemberInfo ParseMember(string body)

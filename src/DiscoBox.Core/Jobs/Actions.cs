@@ -134,53 +134,9 @@ public class SendChannelsAction : IJobAction
             return new RunOutcome(true, "account is in no guilds, nothing to send");
         }
 
-        var targets = new List<(string Guild, ChannelInfo Channel)>();
-        var guildFilter = Param(context, "guildFilter", "")
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var scoped = guildFilter.Length > 0
-            ? guilds.Guilds.Where(g => guildFilter.Any(f =>
-                g.Name.Contains(f, StringComparison.OrdinalIgnoreCase))).ToList()
-            : guilds.Guilds;
-        if (guildFilter.Length > 0)
-        {
-            context.Emit("info", $"guild filter matched {scoped.Count} of {guilds.Guilds.Count} guilds");
-        }
-
-        foreach (var guild in scoped)
-        {
-            var channels = await client.GetGuildChannelsAsync(context.Account.Token, proxy, guild.Id, ct: token);
-            var missing = channels.Channels.Any(c => c.IsText && !c.HasPermissions);
-            GuildDetail? detail = null;
-            MemberInfo? member = null;
-            if (missing)
-            {
-                detail = (await client.GetGuildAsync(context.Account.Token, proxy, guild.Id, ct: token)).Detail;
-                member = (await client.GetCurrentMemberAsync(context.Account.Token, proxy, guild.Id, ct: token)).Member;
-                if (detail is null || member is null)
-                {
-                    context.Emit("warn",
-                        $"permissions unavailable for {guild.Name}, falling back to every text channel");
-                }
-            }
-
-            var categories = channels.Channels
-                .Where(c => c.Type == 4)
-                .GroupBy(c => c.Id)
-                .ToDictionary(g => g.Key, g => g.First().Overwrites);
-            foreach (var channel in channels.Channels)
-            {
-                if (!channel.HasPermissions && detail is not null && member is not null)
-                {
-                    categories.TryGetValue(channel.ParentId, out var parentOverwrites);
-                    channel.Permissions = DiscordPermissions.Compute(detail, member, channel, parentOverwrites);
-                    channel.HasPermissions = true;
-                }
-            }
-
-            targets.AddRange(channels.Channels
-                .Where(c => c.HasPermissions ? c.IsSendable : c.IsText)
-                .Select(c => (guild.Name, c)));
-        }
+        var discovered = await GuildDiscovery.CollectAsync(client, context.Account.Token, proxy,
+            guilds.Guilds, Param(context, "guildFilter", ""), context.Emit, token);
+        var sendable = discovered.Select(t => (t.Guild, t.Channel)).ToList();
 
         if (sendable.Count == 0)
         {
@@ -297,4 +253,53 @@ public class SendChannelsAction : IJobAction
 
     private static int ParamInt(JobContext context, string key, int fallback) =>
         int.TryParse(Param(context, key, ""), out var parsed) ? parsed : fallback;
+}
+
+public class FetchStatsAction : IJobAction
+{
+    private readonly Func<FileLogger, DiscordClient> clientFactory;
+
+    public FetchStatsAction(Func<FileLogger, DiscordClient>? clientFactory = null)
+    {
+        this.clientFactory = clientFactory ?? (logger => new DiscordClient(logger));
+    }
+
+    public string Name => "fetch_stats";
+
+    public bool NeedsProxy => true;
+
+    public async Task<RunOutcome> RunAsync(JobContext context, CancellationToken token)
+    {
+        var client = clientFactory(context.Logger);
+        var proxy = context.Proxy?.Endpoint;
+
+        var guilds = await client.GetGuildsAsync(context.Account.Token, proxy, ct: token);
+        if (guilds.StatusCode == 401)
+        {
+            context.Account.Status = AccountStatus.Invalid;
+            CheckStatusAction.Record(context.Account, false);
+            context.Account.LastTaskName = Name;
+            return new RunOutcome(false, "dead token (401 on guilds)");
+        }
+
+        if (guilds.Error is not null && guilds.StatusCode is null)
+        {
+            return new RunOutcome(false, $"guild discovery transport failure: {guilds.Error}", ProxyDead: true);
+        }
+
+        var relationships = await client.GetRelationshipsAsync(context.Account.Token, proxy, ct: token);
+        var found = await GuildDiscovery.CollectAsync(client, context.Account.Token, proxy,
+            guilds.Guilds, "", context.Emit, token);
+
+        context.Account.StatsServers = guilds.Guilds.Count;
+        context.Account.StatsChats = found.Count;
+        context.Account.StatsFriends = relationships.StatusCode == 200 ? relationships.Friends : null;
+        context.Account.StatsAt = DateTime.UtcNow;
+        CheckStatusAction.Record(context.Account, true);
+        context.Account.LastTaskName = Name;
+
+        var friends = context.Account.StatsFriends?.ToString() ?? "-";
+        context.Emit("info", $"servers {guilds.Guilds.Count}, sendable chats {found.Count}, friends {friends}");
+        return new RunOutcome(true, $"{guilds.Guilds.Count} servers / {found.Count} chats / {friends} friends");
+    }
 }

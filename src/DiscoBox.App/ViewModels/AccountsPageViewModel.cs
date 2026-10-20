@@ -32,6 +32,15 @@ public partial class AccountRowViewModel : ObservableObject
     private string proxyFull = "";
 
     [ObservableProperty]
+    private string proxyDisplay = "";
+
+    [ObservableProperty]
+    private bool hasProxy;
+
+    [ObservableProperty]
+    private string statsText = "—";
+
+    [ObservableProperty]
     private string status = "unchecked";
 
     [ObservableProperty]
@@ -84,13 +93,21 @@ public partial class AccountRowViewModel : ObservableObject
         if (Model.ProxyMode == ProxyMode.Manual && !string.IsNullOrWhiteSpace(Model.ProxyUrl))
         {
             ProxyFull = Model.ProxyUrl!;
+            ProxyDisplay = Model.ProxyUrl!;
+            HasProxy = true;
             ProxyLabel = "manual";
         }
         else
         {
             ProxyFull = "";
+            ProxyDisplay = "random from pool";
+            HasProxy = false;
             ProxyLabel = "random from pool";
         }
+
+        StatsText = Model.StatsAt is null
+            ? "—"
+            : $"{Model.StatsServers ?? 0} srv / {Model.StatsChats ?? 0} chats / {Model.StatsFriends?.ToString() ?? "-"} fr";
         Status = Model.Status.ToString().ToLowerInvariant();
         StatusText = Model.Status.ToString();
         LastChecked = TimeAgo.Text(Model.LastChecked);
@@ -372,6 +389,9 @@ public partial class AccountsPageViewModel : ObservableObject
 
     [RelayCommand]
     private Task CheckOneAsync(AccountRowViewModel row) => RunJobAsync("check_status", new[] { row }.ToList());
+
+    [RelayCommand]
+    private Task FetchStatsOneAsync(AccountRowViewModel row) => RunJobAsync("fetch_stats", new[] { row }.ToList());
 
     public async Task RunJobAsync(string action, IReadOnlyList<AccountRowViewModel> targets)
     {
