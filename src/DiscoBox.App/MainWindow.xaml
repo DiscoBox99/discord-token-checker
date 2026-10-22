@@ -30,6 +30,9 @@
         <DataTemplate DataType="{x:Type vm:TasksPageViewModel}">
             <views:TasksPage/>
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:TemplatesPageViewModel}">
+            <views:TemplatesPage/>
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:SettingsPageViewModel}">
             <views:SettingsPage/>
         </DataTemplate>
@@ -62,6 +65,9 @@
                 <RadioButton x:Name="NavTasks" GroupName="Nav" Style="{StaticResource NavTab}"
                              Command="{Binding NavigateCommand}" CommandParameter="tasks"
                              Content="Tasks"/>
+                <RadioButton x:Name="NavTemplates" GroupName="Nav" Style="{StaticResource NavTab}"
+                             Command="{Binding NavigateCommand}" CommandParameter="templates"
+                             Content="Templates"/>
                 <RadioButton x:Name="NavSettings" GroupName="Nav" Style="{StaticResource NavTab}"
                              Command="{Binding NavigateCommand}" CommandParameter="settings"
                              Content="Settings"/>

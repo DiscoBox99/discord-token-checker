@@ -34,6 +34,12 @@ public interface IGroupStore
     void Save(IReadOnlyCollection<string> groups, IReadOnlyCollection<string> tags);
 }
 
+public interface ITemplateStore
+{
+    List<TemplatePool> Load();
+    void Save(IReadOnlyCollection<TemplatePool> pools);
+}
+
 public class AccountStore : IAccountStore
 {
     private readonly string path;
@@ -54,6 +60,17 @@ public class ProxyStore : IProxyStore
     public List<ProxyLine> Load() => JsonStore.Load(path, new List<ProxyLine>());
 
     public void Save(IReadOnlyCollection<ProxyLine> lines) => JsonStore.Save(path, lines);
+}
+
+public class TemplateStore : ITemplateStore
+{
+    private readonly string path;
+
+    public TemplateStore(string dataDir) => path = DataPaths.Templates(dataDir);
+
+    public List<TemplatePool> Load() => JsonStore.Load(path, new List<TemplatePool>());
+
+    public void Save(IReadOnlyCollection<TemplatePool> pools) => JsonStore.Save(path, pools);
 }
 
 public class JobStore : IJobStore

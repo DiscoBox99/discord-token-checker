@@ -19,6 +19,8 @@ public static class DataPaths
 
     public static string Groups(string dataDir) => Path.Combine(dataDir, "groups.json");
 
+    public static string Templates(string dataDir) => Path.Combine(dataDir, "templates.json");
+
     public static string Profiles(string dataDir) => Path.Combine(dataDir, "profiles");
 
     public static string Logs(string dataDir) => Path.Combine(dataDir, "logs");

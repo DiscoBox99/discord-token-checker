@@ -144,9 +144,35 @@ public partial class TasksPageViewModel : ObservableObject
     [ObservableProperty]
     private string guildFilter = "";
 
-    public bool IsSendAction => Action == "send_channels";
+    public ObservableCollection<string> TextSources { get; } = new() { "Own text" };
 
-    partial void OnActionChanged(string value) => OnPropertyChanged(nameof(IsSendAction));
+    [ObservableProperty]
+    private string textSource = "Own text";
+
+    public bool IsOwnText => TextSource == "Own text";
+
+    partial void OnTextSourceChanged(string value) => OnPropertyChanged(nameof(IsOwnText));
+
+    partial void OnActionChanged(string value)
+    {
+        OnPropertyChanged(nameof(IsSendAction));
+        RefreshTextSources();
+    }
+
+    public void RefreshTextSources()
+    {
+        var current = TextSource;
+        TextSources.Clear();
+        TextSources.Add("Own text");
+        foreach (var pool in AppServices.Templates)
+        {
+            TextSources.Add(pool.Name);
+        }
+
+        TextSource = TextSources.Contains(current) ? current : "Own text";
+    }
+
+    public bool IsSendAction => Action == "send_channels";
 
     [ObservableProperty]
     private JobViewModel? selectedJob;
@@ -214,7 +240,7 @@ public partial class TasksPageViewModel : ObservableObject
         Dictionary<string, string>? parameters = null;
         if (Action == "send_channels")
         {
-            if (string.IsNullOrWhiteSpace(MessageText))
+            if (IsOwnText && string.IsNullOrWhiteSpace(MessageText))
             {
                 FooterMessage = "Message text is empty: nothing to send";
                 return;
@@ -229,7 +255,8 @@ public partial class TasksPageViewModel : ObservableObject
 
             parameters = new Dictionary<string, string>
             {
-                ["text"] = MessageText,
+                ["text"] = IsOwnText ? MessageText : "",
+                ["pool"] = IsOwnText ? "" : TextSource,
                 ["delayMinMs"] = (minSec * 1000).ToString(),
                 ["delayMaxMs"] = (maxSec * 1000).ToString(),
                 ["maxChannels"] = ParseNonNegative(MaxChannels, 0).ToString(),

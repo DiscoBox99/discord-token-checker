@@ -25,6 +25,8 @@ public static class AppServices
 
     public static IGroupStore GroupStore { get; private set; } = null!;
 
+    public static ITemplateStore TemplateStore { get; private set; } = null!;
+
     public static ProxyPool Pool { get; private set; } = null!;
 
     public static ProxyResolver Resolver { get; private set; } = null!;
@@ -42,6 +44,8 @@ public static class AppServices
     public static (List<string> Groups, List<string> Tags) Groups { get; private set; } =
         (new List<string> { "default" }, new List<string>());
 
+    public static List<TemplatePool> Templates { get; } = new();
+
     public static void Init()
     {
         var bootstrapSettings = new SettingsStore(DataPaths.Root()).Load();
@@ -55,6 +59,7 @@ public static class AppServices
         ProxyStore = new ProxyStore(DataDir);
         JobStore = new JobStore(DataDir);
         GroupStore = new GroupStore(DataDir);
+        TemplateStore = new TemplateStore(DataDir);
 
         Logger = new FileLogger(DataDir, ParseLevel(bootstrapSettings.LogLevel), Masker);
         Pool = new ProxyPool(ProxyStore);
@@ -63,7 +68,8 @@ public static class AppServices
         Engine = new JobEngine(JobStore, Resolver, Logger);
         Engine.Register(new CheckStatusAction());
         Engine.Register(new VerifyProxyAction(Pool));
-        Engine.Register(new SendChannelsAction());
+        Engine.Register(new SendChannelsAction(poolProvider: name =>
+            Templates.FirstOrDefault(p => p.Name == name)?.Texts));
         Engine.Register(new FetchStatsAction());
         Engine.LoadExisting();
 
@@ -86,6 +92,8 @@ public static class AppServices
         Accounts.Clear();
         Accounts.AddRange(AccountStore.Load());
         Groups = GroupStore.Load();
+        Templates.Clear();
+        Templates.AddRange(TemplateStore.Load());
 
         foreach (var account in Accounts)
         {
@@ -107,6 +115,8 @@ public static class AppServices
     }
 
     public static void PersistGroups() => GroupStore.Save(Groups.Groups, Groups.Tags);
+
+    public static void PersistTemplates() => TemplateStore.Save(Templates);
 
     public static void PersistSettings() => SettingsStore.Save(Settings);
 

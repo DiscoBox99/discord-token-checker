@@ -94,6 +94,15 @@ public class Account
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
+public class TemplatePool
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+
+    public string Name { get; set; } = "";
+
+    public List<string> Texts { get; set; } = new();
+}
+
 public class ProxyLine
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -105,6 +114,8 @@ public class ProxyLine
     public ProxyStatus Status { get; set; } = ProxyStatus.Valid;
 
     public string? SessionId { get; set; }
+
+    public int InUseCount { get; set; }
 
     public int FailStreak { get; set; }
 

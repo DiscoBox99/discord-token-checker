@@ -39,9 +39,16 @@
                 </StackPanel>
                 <StackPanel Margin="0,12,0,0"
                             Visibility="{Binding IsSendAction, Converter={StaticResource BoolToVis}}">
-                    <TextBlock Text="Message" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,0,0,4"/>
+                    <StackPanel Orientation="Horizontal">
+                        <StackPanel>
+                            <TextBlock Text="Text source" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,0,0,4"/>
+                            <ComboBox ItemsSource="{Binding TextSources}" SelectedItem="{Binding TextSource}" Width="220"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Text="Message" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,8,0,4"/>
                     <TextBox Text="{Binding MessageText, UpdateSourceTrigger=PropertyChanged}"
                              AcceptsReturn="True" TextWrapping="Wrap" Height="64"
+                             IsEnabled="{Binding IsOwnText}"
                              VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                         <StackPanel>

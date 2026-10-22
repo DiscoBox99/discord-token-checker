@@ -14,6 +14,7 @@ public partial class AccountCardDialog : Window
         DataContext = vm;
         vm.Close = () => DialogResult = true;
         EditPasswordBox.Password = vm.Password;
+        Closed += (_, _) => vm.StopLive();
     }
 
     private void EditPasswordBox_PasswordChanged(object sender, RoutedEventArgs e) =>

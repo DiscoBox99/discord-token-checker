@@ -8,6 +8,7 @@ public partial class MainViewModel : ObservableObject
     public AccountsPageViewModel Accounts { get; } = new();
     public ProxiesPageViewModel Proxies { get; } = new();
     public TasksPageViewModel Tasks { get; } = new();
+    public TemplatesPageViewModel Templates { get; } = new();
     public SettingsPageViewModel Settings { get; } = new();
 
     [ObservableProperty]
@@ -19,6 +20,7 @@ public partial class MainViewModel : ObservableObject
         {
             "proxies" => Proxies,
             "tasks" => Tasks,
+            "templates" => Templates,
             "settings" => Settings,
             _ => Accounts,
         };
@@ -29,6 +31,7 @@ public partial class MainViewModel : ObservableObject
     {
         "proxies" => Proxies,
         "tasks" => Tasks,
+        "templates" => Templates,
         "settings" => Settings,
         _ => Accounts,
     };

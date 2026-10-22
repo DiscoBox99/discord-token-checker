@@ -87,10 +87,13 @@ public class VerifyProxyAction : IJobAction
 public class SendChannelsAction : IJobAction
 {
     private readonly Func<FileLogger, DiscordClient> clientFactory;
+    private readonly Func<string, IReadOnlyList<string>?>? poolProvider;
 
-    public SendChannelsAction(Func<FileLogger, DiscordClient>? clientFactory = null)
+    public SendChannelsAction(Func<FileLogger, DiscordClient>? clientFactory = null,
+        Func<string, IReadOnlyList<string>?>? poolProvider = null)
     {
         this.clientFactory = clientFactory ?? (logger => new DiscordClient(logger));
+        this.poolProvider = poolProvider;
     }
 
     public string Name => "send_channels";
@@ -100,7 +103,17 @@ public class SendChannelsAction : IJobAction
     public async Task<RunOutcome> RunAsync(JobContext context, CancellationToken token)
     {
         var text = Param(context, "text", "");
-        if (string.IsNullOrWhiteSpace(text))
+        var poolName = Param(context, "pool", "");
+        IReadOnlyList<string>? poolTexts = null;
+        if (poolName.Length > 0)
+        {
+            poolTexts = poolProvider?.Invoke(poolName);
+            if (poolTexts is null || poolTexts.Count == 0)
+            {
+                return new RunOutcome(false, $"template pool '{poolName}' not found or empty");
+            }
+        }
+        else if (string.IsNullOrWhiteSpace(text))
         {
             return new RunOutcome(false, "no message text given");
         }
@@ -159,7 +172,8 @@ public class SendChannelsAction : IJobAction
         {
             token.ThrowIfCancellationRequested();
             var (guildName, channel) = shuffled[i];
-            var outcome = await SendWithRetryAsync(client, context, channel.Id, text, token);
+            var payload = poolTexts is not null ? poolTexts[Random.Shared.Next(poolTexts.Count)] : text;
+            var outcome = await SendWithRetryAsync(client, context, channel.Id, body, token);
 
             if (outcome.DeadToken)
             {

@@ -15,6 +15,7 @@ public partial class MainWindow : Window
         {
             "proxies" => NavProxies,
             "tasks" => NavTasks,
+            "templates" => NavTemplates,
             "settings" => NavSettings,
             _ => NavAccounts,
         };

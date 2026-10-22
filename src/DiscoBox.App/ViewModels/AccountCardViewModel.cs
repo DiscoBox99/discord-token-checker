@@ -64,6 +64,10 @@ public partial class AccountCardViewModel : ObservableObject
         proxyMode = row.Model.ProxyMode == Core.Models.ProxyMode.Manual ? "Manual" : "Random from pool";
         proxyUrl = row.Model.ProxyUrl ?? "";
         selectedTab = startTab;
+        liveTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        liveTimer.Tick += (_, _) => RefreshLive();
+        RefreshLive();
+        liveTimer.Start();
     }
 
     partial void OnProxyModeChanged(string value) => OnPropertyChanged(nameof(IsManual));
@@ -73,6 +77,40 @@ public partial class AccountCardViewModel : ObservableObject
 
     [RelayCommand]
     private Task FetchStatsAsync() => page.RunJobAsync("fetch_stats", new[] { Row });
+
+    public System.Collections.ObjectModel.ObservableCollection<string> LiveTrace { get; } =
+        new();
+
+    private readonly System.Windows.Threading.DispatcherTimer liveTimer;
+
+    public void StartLive()
+    {
+        liveTimer.Start();
+    }
+
+    public void StopLive()
+    {
+        liveTimer.Stop();
+    }
+
+    private void RefreshLive()
+    {
+        Row.Sync();
+        var prefix = Row.Username + ": ";
+        var lines = AppServices.Engine.Jobs.Take(5).Reverse()
+            .Where(job => job.Runs.Any(r => r.AccountId == Row.Model.Id))
+            .SelectMany(job => AppServices.JobStore.LoadEvents(job.Id))
+            .Where(evt => evt.Message.StartsWith(prefix, StringComparison.Ordinal))
+            .Select(evt => $"[{evt.Level}] {evt.Message.Substring(prefix.Length)}")
+            .TakeLast(100)
+            .ToList();
+
+        LiveTrace.Clear();
+        foreach (var line in lines)
+        {
+            LiveTrace.Add(line);
+        }
+    }
 
     [RelayCommand]
     private Task OpenInChromeAsync() => page.OpenAccountFor(Row);

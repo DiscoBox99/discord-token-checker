@@ -20,9 +20,13 @@ public class ProxyPool
         lock (gate)
         {
             lines = store.Load();
-            foreach (var line in lines.Where(l => l.Status == ProxyStatus.InUse))
+            foreach (var line in lines)
             {
-                line.Status = ProxyStatus.Valid;
+                line.InUseCount = 0;
+                if (line.Status == ProxyStatus.InUse)
+                {
+                    line.Status = ProxyStatus.Valid;
+                }
             }
         }
     }
@@ -80,7 +84,7 @@ public class ProxyPool
                 return null;
             }
 
-            line.Status = ProxyStatus.InUse;
+            line.InUseCount++;
             return line;
         }
     }
@@ -95,27 +99,11 @@ public class ProxyPool
                 return;
             }
 
-            if (line.Status == ProxyStatus.InUse)
-            {
-                line.Status = ProxyStatus.Valid;
-            }
-
+            line.InUseCount = Math.Max(0, line.InUseCount - 1);
             if (line.FailStreak != 0)
             {
                 line.FailStreak = 0;
                 store.Save(lines);
-            }
-        }
-    }
-
-    public void ReturnToPool(string id)
-    {
-        lock (gate)
-        {
-            var line = lines.FirstOrDefault(l => l.Id == id);
-            if (line is { Status: ProxyStatus.InUse })
-            {
-                line.Status = ProxyStatus.Valid;
             }
         }
     }

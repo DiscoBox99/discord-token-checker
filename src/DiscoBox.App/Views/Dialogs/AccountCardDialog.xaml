@@ -151,7 +151,22 @@
 
                 <TabItem Header="Log">
                     <StackPanel>
-                        <ListBox ItemsSource="{Binding Log}" Height="200">
+                        <TextBlock Text="Live trace (updates while the card is open)"
+                                   Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,0,0,4"/>
+                        <ListBox ItemsSource="{Binding LiveTrace}" Height="180"
+                                 Background="{StaticResource Brush.Input}"
+                                 BorderBrush="{StaticResource Brush.Hairline}" BorderThickness="1">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" FontFamily="{StaticResource Font.Mono}" FontSize="11"
+                                               Foreground="{StaticResource Brush.Text.Secondary}"
+                                               TextWrapping="Wrap"/>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock Text="Task history (last 20 runs)" Style="{StaticResource Text.Muted}"
+                                   FontSize="11" Margin="0,10,0,4"/>
+                        <ListBox ItemsSource="{Binding Log}" Height="160">
                             <ListBox.ItemTemplate>
                                 <DataTemplate>
                                     <Grid>

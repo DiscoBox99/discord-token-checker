@@ -82,7 +82,6 @@ public class ProxyResolver
         }
 
         pool.AssignSession(line.Id, NewSessionId());
-        pool.ReturnToPool(line.Id);
         logger.Warn("proxy",
             $"pool line {line.Id}: transport failure {streak}/{MaxRetakes}, session re-rolled to a new node");
     }
@@ -102,6 +101,11 @@ public class ProxyResolver
         {
             logger.Warn("proxy", "no free proxy lines left in pool");
             return null;
+        }
+
+        if (line.InUseCount > 1)
+        {
+            logger.Warn("proxy", $"pool line {line.Id} shared by {line.InUseCount} concurrent runs");
         }
 
         try
