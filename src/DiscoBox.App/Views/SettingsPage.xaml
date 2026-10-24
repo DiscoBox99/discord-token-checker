@@ -87,6 +87,27 @@
                     </StackPanel>
                 </StackPanel>
             </Border>
+            <Border Style="{StaticResource Panel}" Margin="0,12,0,0">
+                <StackPanel>
+                    <TextBlock Text="Send safety" Style="{StaticResource Text.SectionTitle}"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Daily cap per account (0 = off)" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,0,0,4"/>
+                            <TextBox Text="{Binding SendDailyCap, UpdateSourceTrigger=PropertyChanged}" Width="90"/>
+                        </StackPanel>
+                        <StackPanel Margin="16,0,0,0">
+                            <TextBlock Text="Cooldown between send runs, hours (0 = off)" Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,0,0,4"/>
+                            <TextBox Text="{Binding SendCooldownHours, UpdateSourceTrigger=PropertyChanged}" Width="90"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <CheckBox Content="Read the channel before posting (natural mode)" IsChecked="{Binding NaturalMode}"
+                              Margin="0,10,0,0"/>
+                    <CheckBox Content="Send typing indicator before each message" IsChecked="{Binding TypingIndicator}"
+                              Margin="0,6,0,0"/>
+                    <TextBlock Text="Caps and cooldowns are enforced per account by the engine."
+                               Style="{StaticResource Text.Muted}" FontSize="11" Margin="0,6,0,0"/>
+                </StackPanel>
+            </Border>
         </StackPanel>
 
         <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,12,0,0">

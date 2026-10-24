@@ -91,6 +91,12 @@ public class Account
 
     public DateTime? StatsAt { get; set; }
 
+    public int DailySent { get; set; }
+
+    public string DailySentDate { get; set; } = "";
+
+    public DateTime? LastSendRunAt { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
@@ -176,4 +182,12 @@ public class AppSettings
     public int Concurrency { get; set; } = 3;
 
     public string LogLevel { get; set; } = "Info";
+
+    public int SendDailyCap { get; set; }
+
+    public int SendCooldownHours { get; set; }
+
+    public bool NaturalMode { get; set; } = true;
+
+    public bool TypingIndicator { get; set; } = true;
 }

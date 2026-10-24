@@ -23,6 +23,18 @@ public partial class SettingsPageViewModel : ObservableObject
     private string logLevel;
 
     [ObservableProperty]
+    private string sendDailyCap = "0";
+
+    [ObservableProperty]
+    private string sendCooldownHours = "0";
+
+    [ObservableProperty]
+    private bool naturalMode = true;
+
+    [ObservableProperty]
+    private bool typingIndicator = true;
+
+    [ObservableProperty]
     private string footerMessage = "Changes apply after Save; data dir change applies on restart";
 
     public IReadOnlyList<string> LogLevels { get; } =
@@ -36,6 +48,10 @@ public partial class SettingsPageViewModel : ObservableObject
         gostPath = settings.GostPath;
         concurrency = settings.Concurrency.ToString();
         logLevel = settings.LogLevel;
+        sendDailyCap = settings.SendDailyCap.ToString();
+        sendCooldownHours = settings.SendCooldownHours.ToString();
+        naturalMode = settings.NaturalMode;
+        typingIndicator = settings.TypingIndicator;
     }
 
     [RelayCommand]
@@ -47,6 +63,10 @@ public partial class SettingsPageViewModel : ObservableObject
         settings.GostPath = GostPath.Trim();
         settings.Concurrency = int.TryParse(Concurrency, out var workers) && workers > 0 ? workers : 3;
         settings.LogLevel = LogLevel;
+        settings.SendDailyCap = int.TryParse(SendDailyCap, out var cap) && cap > 0 ? cap : 0;
+        settings.SendCooldownHours = int.TryParse(SendCooldownHours, out var hours) && hours > 0 ? hours : 0;
+        settings.NaturalMode = NaturalMode;
+        settings.TypingIndicator = TypingIndicator;
         AppServices.PersistSettings();
         AppServices.Logger.SetLevel(Enum.TryParse<Core.Logging.LogLevel>(LogLevel, true, out var level)
             ? level

@@ -121,6 +121,26 @@ public class SendChannelsAction : IJobAction
         var delayMin = Math.Max(0, ParamInt(context, "delayMinMs", 5000));
         var delayMax = Math.Max(delayMin, ParamInt(context, "delayMaxMs", 15000));
         var maxChannels = Math.Max(0, ParamInt(context, "maxChannels", 0));
+        var dailyCap = Math.Max(0, ParamInt(context, "dailyCap", 0));
+        var cooldownHours = Math.Max(0, ParamInt(context, "cooldownHours", 0));
+        var naturalMode = ParamBool(context, "naturalMode", true);
+        var typing = ParamBool(context, "typing", true);
+
+        var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
+        var sentToday = context.Account.DailySentDate == today ? context.Account.DailySent : 0;
+        if (dailyCap > 0 && sentToday >= dailyCap)
+        {
+            return new RunOutcome(false, $"daily cap reached ({sentToday}/{dailyCap} sends today)");
+        }
+
+        if (cooldownHours > 0 && context.Account.LastSendRunAt is DateTime lastRun)
+        {
+            var readyAt = lastRun.AddHours(cooldownHours);
+            if (DateTime.UtcNow < readyAt)
+            {
+                return new RunOutcome(false, $"cooling down until {readyAt:yyyy-MM-dd HH:mm} UTC");
+            }
+        }
 
         var client = clientFactory(context.Logger);
         var proxy = context.Proxy?.Endpoint;
@@ -165,14 +185,54 @@ public class SendChannelsAction : IJobAction
         }
 
         context.Emit("info", $"{shuffled.Count} sendable channels, sending");
+        var bag = new List<string>();
+        string NextText()
+        {
+            if (poolTexts is null)
+            {
+                return text;
+            }
+
+            if (bag.Count == 0)
+            {
+                bag.AddRange(poolTexts.OrderBy(_ => Random.Shared.Next()));
+            }
+
+            var pick = bag[^1];
+            bag.RemoveAt(bag.Count - 1);
+            return pick;
+        }
+
         var sent = 0;
         var failed = 0;
+        var capStopped = false;
         string? firstError = null;
         for (var i = 0; i < shuffled.Count; i++)
         {
             token.ThrowIfCancellationRequested();
+            if (dailyCap > 0 && sentToday + sent >= dailyCap)
+            {
+                capStopped = true;
+                context.Emit("warn", $"daily cap {dailyCap} reached, stopping after {sent} sends");
+                break;
+            }
+
             var (guildName, channel) = shuffled[i];
-            var payload = poolTexts is not null ? poolTexts[Random.Shared.Next(poolTexts.Count)] : text;
+            if (naturalMode)
+            {
+                var read = await client.ReadChannelAsync(context.Account.Token, proxy, channel.Id, ct: token);
+                if (!read.Ok)
+                {
+                    context.Emit("warn", $"read #{channel.Name} before send failed: http {read.StatusCode}");
+                }
+            }
+
+            if (typing)
+            {
+                await client.StartTypingAsync(context.Account.Token, proxy, channel.Id, ct: token);
+            }
+
+            var body = NextText();
             var outcome = await SendWithRetryAsync(client, context, channel.Id, body, token);
 
             if (outcome.DeadToken)
@@ -209,10 +269,22 @@ public class SendChannelsAction : IJobAction
             }
         }
 
-        CheckStatusAction.Record(context.Account, failed == 0);
+        if (sent > 0)
+        {
+            context.Account.DailySent = sentToday + sent;
+            context.Account.DailySentDate = today;
+            context.Account.LastSendRunAt = DateTime.UtcNow;
+        }
+
+        CheckStatusAction.Record(context.Account, failed == 0 && !capStopped);
         context.Account.LastTaskName = Name;
         var note = $"sent {sent}/{shuffled.Count}" + (failed > 0 ? $", {failed} failed ({firstError})" : "");
-        return new RunOutcome(failed == 0, note);
+        if (capStopped)
+        {
+            note += $", daily cap {dailyCap} reached";
+        }
+
+        return new RunOutcome(failed == 0 && !capStopped, note);
     }
 
     private static async Task<(bool Ok, bool DeadToken, bool Captcha, string Error)> SendWithRetryAsync(
@@ -267,6 +339,11 @@ public class SendChannelsAction : IJobAction
 
     private static int ParamInt(JobContext context, string key, int fallback) =>
         int.TryParse(Param(context, key, ""), out var parsed) ? parsed : fallback;
+
+    private static bool ParamBool(JobContext context, string key, bool fallback) =>
+        context.Params.TryGetValue(key, out var value) && bool.TryParse(value, out var parsed)
+            ? parsed
+            : fallback;
 }
 
 public class FetchStatsAction : IJobAction

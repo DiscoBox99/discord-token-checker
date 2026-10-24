@@ -401,6 +401,63 @@ public class DiscordClient
         }
     }
 
+    public async Task<SendResult> ReadChannelAsync(string token, ProxyEndpoint? proxy,
+        string channelId, int limit = 10, int timeoutSeconds = 20, CancellationToken ct = default)
+    {
+        var url = $"{baseUrl}/channels/{channelId}/messages?limit={limit}";
+        var started = DateTime.UtcNow;
+        try
+        {
+            using var client = HttpFactory.Create(proxy, timeoutSeconds);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            AddHeaders(request, token);
+
+            using var response = await client.SendAsync(request, ct);
+            await response.Content.ReadAsStringAsync(ct);
+            var elapsed = DateTime.UtcNow - started;
+            return new SendResult
+            {
+                Ok = (int)response.StatusCode == 200,
+                StatusCode = (int)response.StatusCode,
+                Elapsed = elapsed,
+            };
+        }
+        catch (Exception exception)
+        {
+            logger.Error(Source, $"GET {url} failed", exception);
+            return new SendResult { Error = exception.Message, Elapsed = DateTime.UtcNow - started };
+        }
+    }
+
+    public async Task<SendResult> StartTypingAsync(string token, ProxyEndpoint? proxy,
+        string channelId, int timeoutSeconds = 15, CancellationToken ct = default)
+    {
+        var url = $"{baseUrl}/channels/{channelId}/typing";
+        var started = DateTime.UtcNow;
+        try
+        {
+            using var client = HttpFactory.Create(proxy, timeoutSeconds);
+            using var request = new HttpRequestMessage(HttpMethod.Post, url);
+            AddHeaders(request, token);
+            request.Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json");
+
+            using var response = await client.SendAsync(request, ct);
+            await response.Content.ReadAsStringAsync(ct);
+            var elapsed = DateTime.UtcNow - started;
+            return new SendResult
+            {
+                Ok = (int)response.StatusCode is 200 or 204,
+                StatusCode = (int)response.StatusCode,
+                Elapsed = elapsed,
+            };
+        }
+        catch (Exception exception)
+        {
+            logger.Error(Source, $"POST {url} failed", exception);
+            return new SendResult { Error = exception.Message, Elapsed = DateTime.UtcNow - started };
+        }
+    }
+
     public async Task<RelationshipsResult> GetRelationshipsAsync(string token, ProxyEndpoint? proxy,
         int timeoutSeconds = 20, CancellationToken ct = default)
     {

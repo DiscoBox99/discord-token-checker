@@ -261,6 +261,10 @@ public partial class TasksPageViewModel : ObservableObject
                 ["delayMaxMs"] = (maxSec * 1000).ToString(),
                 ["maxChannels"] = ParseNonNegative(MaxChannels, 0).ToString(),
                 ["guildFilter"] = GuildFilter.Trim(),
+                ["dailyCap"] = AppServices.Settings.SendDailyCap.ToString(),
+                ["cooldownHours"] = AppServices.Settings.SendCooldownHours.ToString(),
+                ["naturalMode"] = AppServices.Settings.NaturalMode.ToString(),
+                ["typing"] = AppServices.Settings.TypingIndicator.ToString(),
             };
         }
 
