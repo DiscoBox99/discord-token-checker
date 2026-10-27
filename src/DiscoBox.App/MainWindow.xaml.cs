@@ -14,7 +14,9 @@ public partial class MainWindow : Window
         var nav = App.StartupPage switch
         {
             "proxies" => NavProxies,
+            "actions" => NavActions,
             "tasks" => NavTasks,
+            "logger" => NavLogger,
             "templates" => NavTemplates,
             "settings" => NavSettings,
             _ => NavAccounts,

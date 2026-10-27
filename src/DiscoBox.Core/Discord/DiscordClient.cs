@@ -458,6 +458,60 @@ public class DiscordClient
         }
     }
 
+    public async Task<SendResult> CreateDmChannelAsync(string token, ProxyEndpoint? proxy,
+        string recipientId, int timeoutSeconds = 20, CancellationToken ct = default)
+    {
+        var url = $"{baseUrl}/users/@me/channels";
+        var started = DateTime.UtcNow;
+        try
+        {
+            using var client = HttpFactory.Create(proxy, timeoutSeconds);
+            using var request = new HttpRequestMessage(HttpMethod.Post, url);
+            AddHeaders(request, token);
+            request.Content = new StringContent(
+                $"{{\"recipient_id\":\"{recipientId}\"}}", System.Text.Encoding.UTF8, "application/json");
+
+            using var response = await client.SendAsync(request, ct);
+            var body = await response.Content.ReadAsStringAsync(ct);
+            var elapsed = DateTime.UtcNow - started;
+            if ((int)response.StatusCode is not (200 or 201))
+            {
+                return new SendResult
+                {
+                    StatusCode = (int)response.StatusCode,
+                    Error = BodyMessage(body) ?? $"unexpected status {(int)response.StatusCode}",
+                    Elapsed = elapsed,
+                };
+            }
+
+            string? channelId = null;
+            try
+            {
+                using var document = JsonDocument.Parse(body);
+                if (document.RootElement.TryGetProperty("id", out var id))
+                {
+                    channelId = id.GetString();
+                }
+            }
+            catch (JsonException)
+            {
+            }
+
+            return new SendResult
+            {
+                Ok = channelId is not null,
+                MessageId = channelId,
+                StatusCode = (int)response.StatusCode,
+                Elapsed = elapsed,
+            };
+        }
+        catch (Exception exception)
+        {
+            logger.Error(Source, $"POST {url} failed", exception);
+            return new SendResult { Error = exception.Message, Elapsed = DateTime.UtcNow - started };
+        }
+    }
+
     public async Task<RelationshipsResult> GetRelationshipsAsync(string token, ProxyEndpoint? proxy,
         int timeoutSeconds = 20, CancellationToken ct = default)
     {

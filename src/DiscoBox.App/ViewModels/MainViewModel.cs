@@ -7,7 +7,9 @@ public partial class MainViewModel : ObservableObject
 {
     public AccountsPageViewModel Accounts { get; } = new();
     public ProxiesPageViewModel Proxies { get; } = new();
+    public ActionsPageViewModel ActionsPage { get; } = new();
     public TasksPageViewModel Tasks { get; } = new();
+    public LoggerPageViewModel LoggerPage { get; } = new();
     public TemplatesPageViewModel Templates { get; } = new();
     public SettingsPageViewModel Settings { get; } = new();
 
@@ -19,7 +21,9 @@ public partial class MainViewModel : ObservableObject
         currentPage = startPage switch
         {
             "proxies" => Proxies,
+            "actions" => ActionsPage,
             "tasks" => Tasks,
+            "logger" => LoggerPage,
             "templates" => Templates,
             "settings" => Settings,
             _ => Accounts,
@@ -30,7 +34,9 @@ public partial class MainViewModel : ObservableObject
     private void Navigate(string page) => CurrentPage = page switch
     {
         "proxies" => Proxies,
+        "actions" => ActionsPage,
         "tasks" => Tasks,
+        "logger" => LoggerPage,
         "templates" => Templates,
         "settings" => Settings,
         _ => Accounts,

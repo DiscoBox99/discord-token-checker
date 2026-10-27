@@ -27,8 +27,14 @@
         <DataTemplate DataType="{x:Type vm:ProxiesPageViewModel}">
             <views:ProxiesPage/>
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:ActionsPageViewModel}">
+            <views:ActionsPage/>
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:TasksPageViewModel}">
             <views:TasksPage/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:LoggerPageViewModel}">
+            <views:LoggerPage/>
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:TemplatesPageViewModel}">
             <views:TemplatesPage/>
@@ -45,12 +51,8 @@
         </Grid.RowDefinitions>
 
         <Grid Grid.Row="0">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,0,0">
-                <Border Width="20" Height="20" CornerRadius="5" Background="{StaticResource Brush.Accent}">
-                    <TextBlock Text="D" FontSize="11" FontWeight="Bold" Foreground="White"
-                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                </Border>
-                <TextBlock Text="DiscoBox" FontSize="13" FontWeight="SemiBold" Margin="8,0,0,0"
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                <TextBlock Text="DiscoBox" FontSize="13" FontWeight="SemiBold"
                            Foreground="{StaticResource Brush.Text.Primary}" VerticalAlignment="Center"/>
             </StackPanel>
 
@@ -62,9 +64,15 @@
                 <RadioButton x:Name="NavProxies" GroupName="Nav" Style="{StaticResource NavTab}"
                              Command="{Binding NavigateCommand}" CommandParameter="proxies"
                              Content="Proxies"/>
+                <RadioButton x:Name="NavActions" GroupName="Nav" Style="{StaticResource NavTab}"
+                             Command="{Binding NavigateCommand}" CommandParameter="actions"
+                             Content="Actions"/>
                 <RadioButton x:Name="NavTasks" GroupName="Nav" Style="{StaticResource NavTab}"
                              Command="{Binding NavigateCommand}" CommandParameter="tasks"
                              Content="Tasks"/>
+                <RadioButton x:Name="NavLogger" GroupName="Nav" Style="{StaticResource NavTab}"
+                             Command="{Binding NavigateCommand}" CommandParameter="logger"
+                             Content="Logger"/>
                 <RadioButton x:Name="NavTemplates" GroupName="Nav" Style="{StaticResource NavTab}"
                              Command="{Binding NavigateCommand}" CommandParameter="templates"
                              Content="Templates"/>
