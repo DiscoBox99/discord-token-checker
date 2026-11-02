@@ -166,8 +166,8 @@ public class DiscordClient
     private const string Source = "discord";
 
     // what the real web client sends with every request; without it the API
-    // treats calls as an outdated app (measured: invite joins get captcha-gated
-    // with "You need to update your app")
+    // treats calls as an outdated app and some flows answer with a captcha
+    // ("You need to update your app")
     private static readonly string SuperProperties = Convert.ToBase64String(Encoding.UTF8.GetBytes(
         "{\"os\":\"Windows\",\"browser\":\"Chrome\",\"device\":\"\",\"system_locale\":\"en-US\"," +
         "\"browser_user_agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36\"," +
@@ -702,9 +702,8 @@ public class DiscordClient
                     Elapsed = elapsed,
                 };
             case 400 when HasCaptcha(body):
-                // measured 2026-11-05: tokens of all three test accounts were
-                // invalidated right after a captcha-gated join attempt — never
-                // retry this, surface it and stop touching the account
+                // a captcha challenge on join means the account is flagged:
+                // surface it and stop touching the account, never retry
                 return new JoinResult
                 {
                     StatusCode = statusCode,

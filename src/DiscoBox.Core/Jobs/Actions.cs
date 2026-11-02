@@ -179,6 +179,7 @@ public class SendChannelsAction : IJobAction
         }
 
         var shuffled = sendable.OrderBy(_ => Random.Shared.Next()).ToList();
+        // TODO jitter the worker start too, accounts currently kick off together
         if (maxChannels > 0 && shuffled.Count > maxChannels)
         {
             shuffled = shuffled.Take(maxChannels).ToList();

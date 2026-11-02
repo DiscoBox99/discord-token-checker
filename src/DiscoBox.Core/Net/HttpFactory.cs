@@ -31,10 +31,12 @@ public static class HttpFactory
             }
             else
             {
-                // measured on residential gateways: a bare CONNECT waiting for the
-                // 407 challenge (WebProxy flow) gets rejected with 400/405/501 on
-                // ~30-50% of nodes; preemptive Proxy-Authorization (curl-style)
-                // passes, so the tunnel is hand-rolled with credentials upfront
+                // some residential gateways reject a bare CONNECT waiting for the
+                // 407 challenge (WebProxy flow) with 400/405/501 on a good share
+                // of nodes; preemptive Proxy-Authorization (curl-style) passes,
+                // so the tunnel is hand-rolled with credentials upfront
+                // tried pooling one HttpClient per proxy endpoint: saves nothing
+                // on CONNECT-heavy traffic, keeping per-request clients
                 handler.ConnectCallback = (context, token) => HttpConnectAsync(
                     proxy, context.DnsEndPoint.Host, context.DnsEndPoint.Port, token);
             }

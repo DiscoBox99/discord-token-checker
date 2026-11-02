@@ -147,6 +147,7 @@ public partial class TasksPageViewModel : ObservableObject
 
     private void SyncJobList()
     {
+        // TODO virtualize the job list if people keep hundreds of jobs around
         var known = Jobs.Select(j => j.Model.Id).ToHashSet();
         var engineJobs = AppServices.Engine.Jobs;
         for (var i = engineJobs.Count - 1; i >= 0; i--)

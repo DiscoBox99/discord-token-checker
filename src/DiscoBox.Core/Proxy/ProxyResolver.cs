@@ -96,6 +96,7 @@ public class ProxyResolver
 
     private ResolvedProxy? TakeFromPool()
     {
+        // TODO pin sessions per account once Pinned mode grows, per-line is a stopgap
         var line = pool.TakeFree();
         if (line is null)
         {

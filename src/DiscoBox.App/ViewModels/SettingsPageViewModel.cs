@@ -57,6 +57,7 @@ public partial class SettingsPageViewModel : ObservableObject
     [RelayCommand]
     private void Save()
     {
+        // TODO validate the chrome path exists before saving, the dialog nags otherwise
         var settings = AppServices.Settings;
         settings.DataDir = DataDir.Trim();
         settings.ChromePath = ChromePath.Trim();

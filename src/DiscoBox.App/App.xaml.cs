@@ -38,8 +38,10 @@ public partial class App : Application
         {
             Services.AppServices.OpenAccount.CloseAsync().GetAwaiter().GetResult();
         }
-        catch
+        catch (Exception exception)
         {
+            // chrome bridge cleanup is best-effort at shutdown, nowhere useful to report
+            System.Diagnostics.Debug.WriteLine(exception);
         }
 
         base.OnExit(e);
@@ -70,8 +72,10 @@ public partial class App : Application
             File.AppendAllText(file,
                 $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {exception}\n\n");
         }
-        catch
+        catch (Exception exception)
         {
+            // the crash handler itself failed: nowhere left to report
+            System.Diagnostics.Debug.WriteLine(exception);
         }
     }
 }
