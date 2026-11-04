@@ -72,10 +72,10 @@ public partial class App : Application
             File.AppendAllText(file,
                 $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {exception}\n\n");
         }
-        catch (Exception exception)
+        catch (Exception failure)
         {
             // the crash handler itself failed: nowhere left to report
-            System.Diagnostics.Debug.WriteLine(exception);
+            System.Diagnostics.Debug.WriteLine(failure);
         }
     }
 }
