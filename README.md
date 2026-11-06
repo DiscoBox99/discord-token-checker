@@ -1,36 +1,49 @@
-# DiscoBox Profile Manager
+# DiscoBox
 
+![accounts](img/Screenshot_1.png)
 
-Windows desktop app that works as a Discord account manager: import token
-lists, keep them grouped and tagged, check their status through the account
-proxy, and open any account in its own Chrome profile behind a proxy
-bridge.
+Windows desktop app for running Discord token accounts at scale: import
+token lists, keep them grouped and tagged, check their status through each
+account's proxy, browse accounts in per-account Chrome profiles, and run
+mass message tasks over the channels those accounts can post in.
+
+This repo continues [d1sc0d3r/discord-token-checker](https://github.com/d1sc0d3r/discord-token-checker):
+the account manager was taken as the base, and the sender half (task
+builder, template pools, send safety) grew on top of it.
 
 Stack:
-- .NET 8
-- Discord REST for token checking
+- .NET 8, WPF
+- Plain Discord REST with user tokens (no Discord.Net, no browser automation for sending)
 - [PuppeteerSharp](https://github.com/hardkoded/puppeteer-sharp) for session token injection
 - Chrome user-data and proxy startup flags to specify session folder and local proxy
 - [GOST](https://github.com/go-gost/gost) for relaying a local proxy to a remote one with auth
 
-
 ## Features
 
-- Import and export Discord accounts with different formats (token,
-  email:password:token, token:proxy and a few more)
-- Assign groups and tags, scope filter, mass actions over the current selection
-- Assign proxy (manual for each account or random from pool), HTTP and SOCKS5 support
-- Status check against Discord REST through the account proxy
-- Tasks with a worker pool, live trace and retry of failed runs
-- Live account browsing through Chrome with GOST proxy manager as relay
-- Per-account Chrome profile stored as a ZIP, opened behind a GOST bridge
-  with token injection into the page, one session at a time
-- All storage lives in %AppData%\DiscoBox, tokens and proxy creds masked in logs
+- Import and export Discord accounts in different line formats (token,
+  email:password:token, token:proxy and a few more), dry-run before apply
+- Groups and tags, scope filter, mass actions over the current selection
+- Per-account proxy (manual) or a shared pool, HTTP and SOCKS5; sticky
+  sessions synthesized for rotating residential lines
+- Status checks and account stats (servers, sendable channels, friends)
+  against Discord REST through the account proxy
+- Tasks with a worker pool, per-account runs, live trace and retry of failed runs
+- send_channels: discovers guilds the account is in, computes effective
+  channel permissions from roles and overwrites, shuffles targets, random
+  delays between sends, 429 backoff, aborts the run on captcha
+- Template pools: named text lists, shuffled-bag random pick per send
+- Send safety: optional daily cap per account and cooldown between send
+  runs, natural mode (read the channel and post a typing indicator before
+  each message)
+- Live account browsing through Chrome with GOST proxy manager as relay;
+  per-account Chrome profile stored as a ZIP, one session at a time
+- Logger tab tails the app log; tokens and proxy creds are masked at write time
+- All storage lives in %AppData%\DiscoBox
 
 ## Requirements
 
 - Windows 10/11 x64 with .NET 8 (release zips are self-contained)
-- Private HTTP/SOCKS5 proxies and Discord tokens 
+- Private HTTP/SOCKS5 proxies and Discord tokens
 - Optional if you want account browsing: Google Chrome and GOST
 
 ## Install
@@ -46,11 +59,14 @@ Also you can build from source:
 ## First run
 0. Install Google Chrome and download latest [GOST](https://github.com/go-gost/gost/releases/) binaries
 1. Go to Settings tab and point the Chrome path (the Detect button finds it usualy) and
-   gost.exe if you use authenticated proxies.
+    gost.exe if you use authenticated proxies.
 2. Proxies tab: Add proxy, one line per proxy, lists accepted.
 3. Accounts tab: Import, paste your lines, Analyze for the dry-run, then Import.
 4. Select accounts and hit Check. Double-click a row for the account card,
-   Open in Chrome lives there and in the right-click menu.
+    Open in Chrome lives there and in the right-click menu.
+5. Actions tab: pick an action and a selection, for sends choose own text or
+    a template pool, then Create task. The Tasks tab shows runs and the live
+    trace while it works.
 
 ## Notes and rough edges
 
@@ -61,6 +77,11 @@ Also you can build from source:
   token is dead either way.
 - One Chrome session at a time, on purpose: profiles are zip archives and
   two browsers on one archive end badly
+- A captcha on any Discord answer means the account is flagged; the send run
+  stops there instead of retrying. Retries on a flagged account finish it.
+- Send tasks touch every guild the account belongs to unless you set a guild
+  filter in the builder. Scope your runs, fresh accounts in foreign
+  communities are the fastest way to lose them.
 
 ## License
 
