@@ -1,4 +1,4 @@
-# DiscoBox
+# DiscoBox: Discord Spam Bot
 
 ![accounts](img/Screenshot_1.png)
 
@@ -10,13 +10,6 @@ mass message tasks over the channels those accounts can post in.
 This repo continues [d1sc0d3r/discord-token-checker](https://github.com/d1sc0d3r/discord-token-checker):
 the account manager was taken as the base, and the sender half (task
 builder, template pools, send safety) grew on top of it.
-
-Stack:
-- .NET 8, WPF
-- Plain Discord REST with user tokens (no Discord.Net, no browser automation for sending)
-- [PuppeteerSharp](https://github.com/hardkoded/puppeteer-sharp) for session token injection
-- Chrome user-data and proxy startup flags to specify session folder and local proxy
-- [GOST](https://github.com/go-gost/gost) for relaying a local proxy to a remote one with auth
 
 ## Features
 
@@ -39,6 +32,14 @@ Stack:
   per-account Chrome profile stored as a ZIP, one session at a time
 - Logger tab tails the app log; tokens and proxy creds are masked at write time
 - All storage lives in %AppData%\DiscoBox
+
+## Stack
+
+- .NET 8, WPF
+- Plain Discord REST with user tokens (no Discord.Net, no browser automation for sending)
+- [PuppeteerSharp](https://github.com/hardkoded/puppeteer-sharp) for session token injection
+- Chrome user-data and proxy startup flags to specify session folder and local proxy
+- [GOST](https://github.com/go-gost/gost) for relaying a local proxy to a remote one with auth
 
 ## Requirements
 
@@ -68,7 +69,7 @@ Also you can build from source:
     a template pool, then Create task. The Tasks tab shows runs and the live
     trace while it works.
 
-## Notes and rough edges
+## Notes
 
 - All actions with accounts must be done using proxy. Im using paid private proxies with authentication and set them manually for each account. Also maybe you can set pool of paid proxies. **Do not use public/free proxies** - account can be deauthorized or banned.
 - We need GOST manager to setup local proxy for Chrome and relay local proxy to remote with authentication. Google Chrome doesnt support proxy with auth.
