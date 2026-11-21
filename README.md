@@ -1,4 +1,4 @@
-# DiscoBox: Discord Spam Bot
+# DiscoBox: Discord Token Checker
 
 ![accounts](img/Screenshot_1.png)
 
@@ -7,28 +7,24 @@ token lists, keep them grouped and tagged, check their status through each
 account's proxy, browse accounts in per-account Chrome profiles, and run
 mass message tasks over the channels those accounts can post in.
 
-This repo continues [d1sc0d3r/discord-token-checker](https://github.com/d1sc0d3r/discord-token-checker):
-the account manager was taken as the base, and the sender half (task
-builder, template pools, send safety) grew on top of it.
-
 ## Features
 
-- Import and export Discord accounts in different line formats (token,
+- **Import and export Discord accounts** in different line formats (token,
   email:password:token, token:proxy and a few more), dry-run before apply
 - Groups and tags, scope filter, mass actions over the current selection
-- Per-account proxy (manual) or a shared pool, HTTP and SOCKS5; sticky
+- **Per-account proxy** (manual) or a shared pool, HTTP and SOCKS5; sticky
   sessions synthesized for rotating residential lines
-- Status checks and account stats (servers, sendable channels, friends)
+- **Status checks and account stats** (servers, sendable channels, friends)
   against Discord REST through the account proxy
 - Tasks with a worker pool, per-account runs, live trace and retry of failed runs
-- send_channels: discovers guilds the account is in, computes effective
+- **Mass sender**: discovers guilds the account is in, computes effective
   channel permissions from roles and overwrites, shuffles targets, random
   delays between sends, 429 backoff, aborts the run on captcha
 - Template pools: named text lists, shuffled-bag random pick per send
 - Send safety: optional daily cap per account and cooldown between send
   runs, natural mode (read the channel and post a typing indicator before
   each message)
-- Live account browsing through Chrome with GOST proxy manager as relay;
+- **Live account browsing through Chrome** with GOST proxy manager as relay;
   per-account Chrome profile stored as a ZIP, one session at a time
 - Logger tab tails the app log; tokens and proxy creds are masked at write time
 - All storage lives in %AppData%\DiscoBox
