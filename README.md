@@ -29,6 +29,31 @@ mass message tasks over the channels those accounts can post in.
 - Logger tab tails the app log; tokens and proxy creds are masked at write time
 - All storage lives in %AppData%\DiscoBox
 
+## Token checking
+
+Checks go out through the account's own proxy, so Discord sees the same IP
+the account usually sits on. A check hits the users/@me endpoint and maps
+the answer to a status; fetch_stats adds the account's servers, sendable
+channels and friends. Select a few rows or the whole list and hit Check:
+results land in the table and survive restarts.
+
+## Account management
+
+Lines come in as token, email:password:token, token:proxy and a few more
+shapes; Analyze shows a dry run before anything is stored. Accounts live in
+groups with tags and a scope filter, so a task or a check touches only the
+slice you selected. Proxies are manual per account or drawn from a pool at
+run time, HTTP and SOCKS5 both.
+
+## Token login in Chrome
+
+Open in Chrome unpacks the account's profile (a zip under %AppData%\DiscoBox)
+into a user-data dir, starts Chrome behind a local proxy relay and injects
+the session token into the page, so the account is logged in without a
+password. If Discord rotates the token during the session, the app stores
+the new one back. One session at a time: two browsers on one profile zip
+end badly.
+
 ## Stack
 
 - .NET 8, WPF
@@ -45,7 +70,7 @@ mass message tasks over the channels those accounts can post in.
 
 ## Install
 
-Get the self-contained zip from the [Releases page](https://github.com/d1sc0d3r/discord-token-checker/releases),
+Get the self-contained zip from the [Releases page](../../releases),
 unpack, run DiscoBox.exe.
 
 Also you can build from source:
