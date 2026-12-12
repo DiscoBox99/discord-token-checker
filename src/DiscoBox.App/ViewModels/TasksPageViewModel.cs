@@ -199,6 +199,11 @@ public partial class TasksPageViewModel : ObservableObject
         FooterMessage = $"Retrying {retry} runs";
         await Task.Run(() =>
             AppServices.Engine.RetryFailedAsync(vm.Model, models, AppServices.Settings.Concurrency, vm.Cancellation.Token));
+        if (vm.Model.Action == "check_status")
+        {
+            AppServices.MergeDuplicateAccounts();
+        }
+
         AppServices.PersistAccounts();
         AppServices.Pool.Persist();
         RefreshSelected();

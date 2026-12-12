@@ -41,6 +41,8 @@ public static class AppServices
 
     public static List<Account> Accounts { get; } = new();
 
+    public static event Action? AccountsChanged;
+
     public static (List<string> Groups, List<string> Tags) Groups { get; private set; } =
         (new List<string> { "default" }, new List<string>());
 
@@ -112,6 +114,25 @@ public static class AppServices
     {
         AccountStore.Save(Accounts);
         Logger.Info("storage", $"accounts saved: {Accounts.Count}");
+    }
+
+    public static int MergeDuplicateAccounts()
+    {
+        var removed = AccountMerge.MergeByUserId(Accounts);
+        if (removed.Count == 0)
+        {
+            return 0;
+        }
+
+        foreach (var account in Accounts)
+        {
+            Masker.Register(account.Token, account.Password);
+        }
+
+        PersistAccounts();
+        Logger.Info("storage", $"merged {removed.Count} duplicate account(s) by user id");
+        AccountsChanged?.Invoke();
+        return removed.Count;
     }
 
     public static void PersistGroups() => GroupStore.Save(Groups.Groups, Groups.Tags);
