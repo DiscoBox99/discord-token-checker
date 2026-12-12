@@ -135,6 +135,11 @@ public partial class ActionsPageViewModel : ObservableObject
         _ = Task.Run(async () =>
         {
             await AppServices.Engine.RunAsync(job, models, workers, CancellationToken.None);
+            if (job.Action == "check_status")
+            {
+                AppServices.MergeDuplicateAccounts();
+            }
+
             AppServices.PersistAccounts();
             AppServices.Pool.Persist();
         });

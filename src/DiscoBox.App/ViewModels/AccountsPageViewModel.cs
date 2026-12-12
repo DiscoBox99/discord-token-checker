@@ -282,6 +282,7 @@ public partial class AccountsPageViewModel : ObservableObject
         }
 
         AppServices.OpenAccount.SessionClosed += OnSessionClosed;
+        AppServices.AccountsChanged += OnAccountsChanged;
         RefreshFilters();
         ApplyFilters();
     }
@@ -409,6 +410,7 @@ public partial class AccountsPageViewModel : ObservableObject
         await Task.Run(() =>
             AppServices.Engine.RunAsync(job, models, AppServices.Settings.Concurrency, CancellationToken.None));
 
+        var merged = action == "check_status" ? AppServices.MergeDuplicateAccounts() : 0;
         AppServices.PersistAccounts();
         AppServices.Pool.Persist();
 
@@ -421,6 +423,10 @@ public partial class AccountsPageViewModel : ObservableObject
         var ok = job.Runs.Count(r => r.Status == RunStatus.Success);
         var failed = job.Runs.Count(r => r.Status == RunStatus.Failed);
         FooterMessage = $"Task done: {ok} ok / {failed} failed / {job.Runs.Count - ok - failed} skipped";
+        if (merged > 0)
+        {
+            FooterMessage += $", merged {merged} duplicate account(s)";
+        }
     }
 
     [RelayCommand]
@@ -574,6 +580,26 @@ public partial class AccountsPageViewModel : ObservableObject
 
             FooterMessage = "Chrome session closed, profile packed";
         }));
+    }
+
+    private void OnAccountsChanged()
+    {
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is not null && !dispatcher.CheckAccess())
+        {
+            dispatcher.BeginInvoke(new Action(OnAccountsChanged));
+            return;
+        }
+
+        rows.Clear();
+        foreach (var model in AppServices.Accounts)
+        {
+            rows.Add(new AccountRowViewModel(model));
+        }
+
+        ClearSelection();
+        RefreshFilters();
+        ApplyFilters();
     }
 
     [RelayCommand]
